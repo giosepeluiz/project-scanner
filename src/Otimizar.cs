@@ -1,8 +1,9 @@
 // Otimização automática da página digitalizada, toda no aparelho (sem internet e sem IA):
 //   1) tira as bordas pretas da tampa do scanner e endireita a página (retângulo de menor área em volta dela);
-//   2) sem borda detectada, corrige a inclinação do texto (perfil de projeção);
+//   2) sem borda detectada, corrige a inclinação do texto (perfil de projeção), até com a folha de lado e sem cortar escrita nos cantos;
 //   3) acerta a orientação pelas linhas de texto: põe o texto na horizontal (90° horário é o padrão quando o lado é incerto);
-//      o giro de 180° só acontece com certeza.
+//      o giro de 180° só acontece com certeza. O lado "em cima" sai de duas pistas: a forma das letras e o alinhamento das linhas.
+// A tinta é medida contra o papel em volta dela (não contra a página toda): lápis fraco e sombra não atrapalham.
 // A mesma lógica existe no Android (Otimizar.java) e as duas dão as mesmas decisões.
 using System;
 using System.Drawing;
@@ -15,7 +16,11 @@ namespace Digitalizar
     {
         const int LADO = 1000;               // maior lado da imagem reduzida usada na análise
         const double LIMITE_ASSIM = 0.04;    // assimetria mínima para confiar na orientação
-        const double LIMITE_FORTE = 0.10;    // assimetria para virar a rotação de 90° para o lado menos provável
+        const double LIMITE_FORTE = 0.05;    // assimetria para virar a rotação de 90° para o lado menos provável
+        const double LIMITE_Z = 3.0;         // quanto as linhas precisam concordar entre si (média / erro padrão)
+        const int DEGRAU = 30;               // salto de tom mínimo entre o preto do scanner e o papel (sombra e foto mudam aos poucos)
+        const int LADRILHO = 24;             // blocos em que o tom do papel é medido, em px reduzidos
+        const double CONTRASTE = 0.84;       // tinta = mais escura que 84% do papel em volta
         const long MAX_PIXELS = 110000000L;  // acima disso (1200 DPI em A4) não otimiza, por causa da memória
 
         // ------------------------------------------------------------ bitmap
@@ -71,7 +76,8 @@ namespace Digitalizar
             bool mudou = false;
 
             double cx, cy, rw, rh, ang;
-            if (AcharPagina(g, sw, sh, out cx, out cy, out rw, out rh, out ang))
+            // página do tamanho da imagem não é moldura do scanner: segue para a correção pelo texto
+            if (AcharPagina(g, sw, sh, out cx, out cy, out rw, out rh, out ang) && rw * rh < 0.985 * sw * sh)
             {
                 // coordenadas da imagem reduzida -> imagem inteira (centro do pixel)
                 double fx = (cx + 0.5) * f - 0.5, fy = (cy + 0.5) * f - 0.5;
@@ -106,8 +112,15 @@ namespace Digitalizar
                 double d = AnguloTexto(ga, swa, sha);
                 if (Math.Abs(d) >= 0.2)
                 {
-                    cur = Amostrar(cur, cw, ch, (cw - 1) / 2.0, (ch - 1) / 2.0, d * Math.PI / 180, cw, ch);
-                    mudou = true;
+                    double rad = d * Math.PI / 180;
+                    int nw = cw, nh = ch;
+                    if (PerdeTinta(ga, swa, sha, rad))      // a folha torta passaria dos cantos: aumenta a imagem em vez de cortar a escrita
+                    {
+                        double c = Math.Abs(Math.Cos(rad)), s = Math.Abs(Math.Sin(rad));
+                        nw = (int)Math.Round(cw * c + ch * s); nh = (int)Math.Round(cw * s + ch * c);
+                    }
+                    cur = Amostrar(cur, cw, ch, (cw - 1) / 2.0, (ch - 1) / 2.0, rad, nw, nh);
+                    cw = nw; ch = nh; mudou = true;
                     log += "texto " + d.ToString("0.00") + "; ";
                 }
             }
@@ -185,7 +198,23 @@ namespace Digitalizar
                 if (dark >= comp * 0.4) { ultimo = k; falhas = 0; }
                 else if (++falhas > 3) break;
             }
-            return ultimo < 0 ? 0 : ultimo + 1 + 2;
+            if (ultimo < 0) return 0;
+            // a faixa preta termina de repente; uma sombra ou uma foto escura, aos poucos
+            double faixa = 0, papel = 0;
+            for (int i = 0; i < comp; i++)
+            {
+                faixa += Ponto(g, sw, sh, lado, ultimo, i);
+                papel += Ponto(g, sw, sh, lado, ultimo + 4, i);
+            }
+            return papel - faixa >= DEGRAU * (double)comp ? ultimo + 1 + 2 : 0;
+        }
+
+        /// Ponto i da linha que está a k px da borda "lado"
+        static int Ponto(byte[] g, int sw, int sh, int lado, int k, int i)
+        {
+            if (lado == 0) return g[i * sw + k];
+            if (lado == 2) return g[i * sw + sw - 1 - k];
+            return lado == 1 ? g[k * sw + i] : g[(sh - 1 - k) * sw + i];
         }
 
         static int Otsu(byte[] g, int n)
@@ -207,6 +236,57 @@ namespace Digitalizar
                 if (v > melhor) { melhor = v; limiar = t; }
             }
             return limiar;
+        }
+
+        /// Máscara de tinta: compara cada ponto com o tom do papel em volta (o mais claro dos blocos vizinhos, sem os 10% mais claros)
+        static bool[] Tinta(byte[] g, int sw, int sh, out int total)
+        {
+            int bw = (sw + LADRILHO - 1) / LADRILHO, bh = (sh + LADRILHO - 1) / LADRILHO;
+            var papel = new int[bw * bh];
+            var hist = new int[256];
+            for (int by = 0; by < bh; by++)
+                for (int bx = 0; bx < bw; bx++)
+                {
+                    Array.Clear(hist, 0, 256);
+                    int x1 = Math.Min(sw, (bx + 1) * LADRILHO), y1 = Math.Min(sh, (by + 1) * LADRILHO), n = 0;
+                    for (int y = by * LADRILHO; y < y1; y++)
+                        for (int x = bx * LADRILHO; x < x1; x++) { hist[g[y * sw + x]]++; n++; }
+                    int falta = n / 10, v = 255;
+                    while (v > 0 && (falta -= hist[v]) >= 0) v--;
+                    papel[by * bw + bx] = v;
+                }
+            var viz = new int[bw * bh];
+            for (int by = 0; by < bh; by++)
+                for (int bx = 0; bx < bw; bx++)
+                {
+                    int m = 0;
+                    for (int j = Math.Max(0, by - 1); j <= Math.Min(bh - 1, by + 1); j++)
+                        for (int i = Math.Max(0, bx - 1); i <= Math.Min(bw - 1, bx + 1); i++) if (papel[j * bw + i] > m) m = papel[j * bw + i];
+                    viz[by * bw + bx] = (int)(m * CONTRASTE);
+                }
+            var t = new bool[sw * sh];
+            total = 0;
+            for (int y = 0; y < sh; y++)
+                for (int x = 0; x < sw; x++)
+                    if (g[y * sw + x] < viz[y / LADRILHO * bw + x / LADRILHO]) { t[y * sw + x] = true; total++; }
+            return t;
+        }
+
+        /// true se girar pelo ângulo, sem aumentar a imagem, jogaria tinta para fora dela
+        static bool PerdeTinta(byte[] g, int sw, int sh, double a)
+        {
+            int total, fora = 0;
+            var t = Tinta(g, sw, sh, out total);
+            double c = Math.Cos(a), s = Math.Sin(a), mx = (sw - 1) / 2.0, my = (sh - 1) / 2.0;
+            int margem = Math.Max(2, sw / 100);         // o serrilhado colado na borda do scanner não conta
+            for (int y = margem; y < sh - margem; y++)
+                for (int x = margem; x < sw - margem; x++)
+                    if (t[y * sw + x])
+                    {
+                        double dx = x - mx, dy = y - my;
+                        if (Math.Abs(dx * c + dy * s) > mx || Math.Abs(-dx * s + dy * c) > my) fora++;
+                    }
+            return fora > Math.Max(20, total / 500);
         }
 
         // ------------------------------------------------------------ 1) página e bordas pretas
@@ -297,6 +377,16 @@ namespace Digitalizar
                 }
             int m = px.Count;
             if (m < 8) return false;
+            // o encontro do papel com o fundo do scanner é um degrau; sombra não é borda
+            double salto = 0; int medidos = 0;
+            for (int i = 0; i < m; i++)
+            {
+                int x = px[i] % sw, y = px[i] / sw;
+                if (x < 3 || y < 3 || x > sw - 4 || y > sh - 4) continue;
+                int e = g[y * sw + x - 3], d = g[y * sw + x + 3], c1 = g[(y - 3) * sw + x], b1 = g[(y + 3) * sw + x];
+                salto += Math.Max(Math.Abs(e - d), Math.Abs(c1 - b1)); medidos++;
+            }
+            if (medidos > 0 && salto / medidos < DEGRAU) return false;
             var hx = new double[m]; var hy = new double[m];
             for (int i = 0; i < m; i++) { hx[i] = px[i] % sw; hy[i] = px[i] / sw; }   // já em ordem (y, x)
             int nh;
@@ -387,46 +477,55 @@ namespace Digitalizar
         }
 
         // ------------------------------------------------------------ 2) inclinação do texto
-        /// Ângulo (graus) em que as linhas de texto ficam mais "afiadas"; 0 se não há certeza
+        /// Ângulo (graus) em que as linhas de texto ficam mais "afiadas"; 0 se não há certeza.
+        /// Mede as linhas deitadas e em pé (folha de lado) e usa a direção mais nítida.
         static double AnguloTexto(byte[] g, int sw, int sh)
         {
-            int n = sw * sh;
-            int T = Math.Min(170, Math.Max(60, Otsu(g, n)));
-            int total = 0;
-            for (int i = 0; i < n; i++) if (g[i] < T) total++;
-            if (total < 300 || total > n * 0.5) return 0;
-            int passo = Math.Max(1, total / 60000);
+            int total;
+            var tinta = Tinta(g, sw, sh, out total);
+            if (total < 300 || total > sw * sh * 0.5) return 0;
+            int passo = Math.Max(1, total / 40000);
             var xs = new double[total / passo + 2]; var ys = new double[total / passo + 2];
             int m = 0, c = 0;
             for (int y = 0; y < sh; y++)
                 for (int x = 0; x < sw; x++)
-                    if (g[y * sw + x] < T) { if (c++ % passo == 0) { xs[m] = x; ys[m] = y; m++; } }
-            double s0 = PontuacaoLinhas(xs, ys, m, 0, sw, sh);
-            double melhorS = s0, melhorT = 0;
-            for (double t = -7; t <= 7 + 1e-9; t += 0.25)
+                    if (tinta[y * sw + x]) { if (c++ % passo == 0) { xs[m] = x; ys[m] = y; m++; } }
+            double th, sHoriz, tv, sVert;
+            bool okH = MelhorAngulo(xs, ys, m, sw, sh, false, out th, out sHoriz), okV = MelhorAngulo(xs, ys, m, sw, sh, true, out tv, out sVert);
+            // pontuação média por linha de pixels, para comparar as duas direções
+            bool vert = sVert * sw > sHoriz * sh;
+            if (vert) return okV ? tv : 0;
+            return okH ? th : 0;
+        }
+
+        static bool MelhorAngulo(double[] xs, double[] ys, int m, int sw, int sh, bool vert, out double melhorT, out double melhorS)
+        {
+            double s0 = PontuacaoLinhas(xs, ys, m, 0, sw, sh, vert);
+            melhorS = s0; melhorT = 0;
+            for (int k = -60; k <= 60; k++)             // ±15°, de 0.25 em 0.25
             {
-                double s = PontuacaoLinhas(xs, ys, m, t * Math.PI / 180, sw, sh);
+                double t = k * 0.25, s = PontuacaoLinhas(xs, ys, m, t * Math.PI / 180, sw, sh, vert);
                 if (s > melhorS * (1 + 1e-12)) { melhorS = s; melhorT = t; }
             }
             double t0 = melhorT;
-            for (double t = t0 - 0.25; t <= t0 + 0.25 + 1e-9; t += 0.05)
+            for (int k = -5; k <= 5; k++)
             {
-                double s = PontuacaoLinhas(xs, ys, m, t * Math.PI / 180, sw, sh);
+                double t = t0 + k * 0.05, s = PontuacaoLinhas(xs, ys, m, t * Math.PI / 180, sw, sh, vert);
                 if (s > melhorS * (1 + 1e-12)) { melhorS = s; melhorT = t; }
             }
-            if (melhorS < s0 * 1.03) return 0;
-            return melhorT;
+            // quanto maior o giro, maior a certeza exigida
+            return melhorS >= s0 * (Math.Abs(melhorT) > 7 ? 1.3 : 1.03);
         }
 
-        static double PontuacaoLinhas(double[] xs, double[] ys, int m, double a, int sw, int sh)
+        static double PontuacaoLinhas(double[] xs, double[] ys, int m, double a, int sw, int sh, bool vert)
         {
             double c = Math.Cos(a), s = Math.Sin(a);
-            int off = (int)(sw * Math.Abs(s)) + 2;
-            int tam = sh + 2 * off + 4;
+            int off = (int)((vert ? sh : sw) * Math.Abs(s)) + 2;
+            int tam = (vert ? sw : sh) + 2 * off + 4;
             var hist = new int[tam];
             for (int i = 0; i < m; i++)
             {
-                int b = (int)Math.Floor(-xs[i] * s + ys[i] * c) + off;
+                int b = (int)Math.Floor(vert ? xs[i] * c + ys[i] * s : -xs[i] * s + ys[i] * c) + off;
                 if (b < 0) b = 0; if (b >= tam) b = tam - 1;
                 hist[b]++;
             }
@@ -441,13 +540,11 @@ namespace Digitalizar
         /// só o giro de 180° exige certeza, porque a página só fica de cabeça para baixo se a assimetria for clara.
         static int Orientacao(byte[] g, int sw, int sh)
         {
-            int n = sw * sh;
-            int T = Math.Min(170, Math.Max(60, Otsu(g, n)));
-            var tinta = new bool[n];
-            int total = 0;
-            for (int i = 0; i < n; i++) if (g[i] < T) { tinta[i] = true; total++; }
-            if (total < 300 || total > n * 0.5) return 0;
+            int total;
+            var tinta = Tinta(g, sw, sh, out total);
+            if (total < 300 || total > sw * sh * 0.5) return 0;
             RemoverLinhas(tinta, sw, sh);
+            RemoverManchas(tinta, sw, sh);
 
             var R = new double[sh]; var C = new double[sw];
             int tinta2 = 0;
@@ -468,18 +565,75 @@ namespace Digitalizar
             }
             if (eixo == 0) return 0;
 
-            double v; int linhas;
-            if (eixo > 0)
-            {
-                Voto(R, sh, out v, out linhas);
-                if (linhas >= 3 && v > LIMITE_ASSIM) return 180;
-                return 0;
-            }
+            if (eixo > 0) return Invertido(tinta, sw, sh, LIMITE_ASSIM) ? 180 : 0;
             // Texto na vertical: 90° horário é o padrão (folha escrita na horizontal e colocada de lado no scanner,
-            // com o topo das letras para a esquerda). Só gira para o outro lado se a assimetria das letras for bem clara.
-            Voto(C, sw, out v, out linhas);
-            if (linhas >= 3 && v > LIMITE_FORTE) return 270;
-            return 90;
+            // com o topo das letras para a esquerda). Só gira para o outro lado se as pistas forem claras.
+            var deitada = new bool[tinta.Length];
+            for (int y = 0; y < sh; y++)
+                for (int x = 0; x < sw; x++) if (tinta[y * sw + x]) deitada[x * sh + (sh - 1 - y)] = true;     // já girada 90° horário
+            return Invertido(deitada, sh, sw, LIMITE_FORTE) ? 270 : 90;
+        }
+
+        /// O texto (com as linhas na horizontal) está de cabeça para baixo? Só diz que sim com certeza. Duas pistas:
+        ///  - forma das letras: a cauda do perfil de cada linha aponta para o topo, e quase todas as linhas precisam concordar;
+        ///  - alinhamento: em texto normal as linhas começam juntas à esquerda e terminam em pontos variados; de cabeça para baixo é o contrário.
+        static bool Invertido(bool[] t, int w, int h, double limite)
+        {
+            var p = new double[h];
+            for (int y = 0; y < h; y++)
+            {
+                for (int x = 0; x < w; x++) if (t[y * w + x]) p[y]++;
+                p[y] /= w;
+            }
+            double v, z; int linhas;
+            var faixas = new System.Collections.Generic.List<int>();
+            Voto(p, h, out v, out z, out linhas, faixas);
+            int margem = Alinhamento(t, w, faixas);
+            if (margem < 0) return false;                               // começa alinhado à esquerda: está em pé
+            if (linhas >= 5 && v > limite && z > LIMITE_Z) return true;
+            return margem > 0 && v > -limite / 2;                       // termina alinhado à direita, e as letras não dizem o contrário
+        }
+
+        /// 1 = linhas alinhadas só à direita (texto invertido), -1 = só à esquerda (em pé), 0 = não dá para dizer
+        static int Alinhamento(bool[] t, int w, System.Collections.Generic.List<int> faixas)
+        {
+            int n = faixas.Count / 2, k = 0;
+            var ini = new int[n]; var fim = new int[n];
+            double soma = 0;
+            for (int i = 0; i < n; i++)
+            {
+                int a = faixas[2 * i], b = faixas[2 * i + 1], x0 = -1, x1 = -1;
+                int recente = 0;
+                var col = new int[w];
+                for (int y = a; y <= b; y++) for (int x = 0; x < w; x++) if (t[y * w + x]) col[x]++;
+                for (int x = 0; x < w; x++)                             // 3 pontos de tinta em 6 colunas: um cisco sozinho não conta
+                {
+                    recente += col[x]; if (x >= 6) recente -= col[x - 6];
+                    if (recente < 3) continue;
+                    if (x0 < 0) { x0 = x; while (x0 > 0 && x0 > x - 6 && col[x0 - 1] > 0) x0--; }
+                    if (col[x] > 0) x1 = x;
+                }
+                if (x0 < 0 || x1 - x0 < w * 0.08) continue;
+                ini[k] = x0; fim[k] = x1; soma += x1 - x0; k++;
+            }
+            if (k < 7 || soma / k < w * 0.2) return 0;                  // poucas linhas, ou só uma coluna de números
+            double e = MaiorGrupo(ini, k, w), d = MaiorGrupo(fim, k, w);
+            if (e >= 0.6 && e - d >= 0.3) return -1;
+            if (d >= 0.6 && d - e >= 0.3) return 1;
+            return 0;
+        }
+
+        /// Fração das linhas que começam (ou terminam) no mesmo lugar, com 1.2% da largura de folga
+        static double MaiorGrupo(int[] v, int n, int w)
+        {
+            int folga = Math.Max(3, (int)(w * 0.012)), melhor = 0;
+            for (int i = 0; i < n; i++)
+            {
+                int c = 0;
+                for (int j = 0; j < n; j++) if (Math.Abs(v[j] - v[i]) <= folga) c++;
+                if (c > melhor) melhor = c;
+            }
+            return (double)melhor / n;
         }
 
         /// Apaga da máscara de tinta as retas muito longas (bordas de tabela, moldura, réguas): não são texto
@@ -507,6 +661,32 @@ namespace Digitalizar
                     while (y < sh && t[y * sw + x]) y++;
                     if (y - a > limV) for (int k = a; k < y; k++) t[k * sw + x] = false;
                 }
+            }
+        }
+
+        /// Apaga manchas grandes nas duas direções (fotos, carimbos, desenhos cheios): também não são texto
+        static void RemoverManchas(bool[] t, int sw, int sh)
+        {
+            int n = sw * sh;
+            var visto = new bool[n];
+            var pilha = new int[n];
+            for (int s = 0; s < n; s++)
+            {
+                if (!t[s] || visto[s]) continue;
+                int topo = 0, fim = 0; pilha[fim++] = s; visto[s] = true;      // fila: no fim, pilha[0..fim) é a mancha inteira
+                int x0 = sw, x1 = -1, y0 = sh, y1 = -1;
+                while (topo < fim)
+                {
+                    int p = pilha[topo++];
+                    int x = p % sw, y = p / sw;
+                    if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+                    if (x > 0 && t[p - 1] && !visto[p - 1]) { visto[p - 1] = true; pilha[fim++] = p - 1; }
+                    if (x < sw - 1 && t[p + 1] && !visto[p + 1]) { visto[p + 1] = true; pilha[fim++] = p + 1; }
+                    if (y > 0 && t[p - sw] && !visto[p - sw]) { visto[p - sw] = true; pilha[fim++] = p - sw; }
+                    if (y < sh - 1 && t[p + sw] && !visto[p + sw]) { visto[p + sw] = true; pilha[fim++] = p + sw; }
+                }
+                if (x1 - x0 > 60 && y1 - y0 > 60 && fim > (x1 - x0) * (y1 - y0) * 0.25)
+                    for (int i = 0; i < fim; i++) t[pilha[i]] = false;
             }
         }
 
@@ -602,8 +782,10 @@ namespace Digitalizar
         /// Separa as linhas de texto no perfil p e devolve a assimetria (skewness) média, ponderada pela tinta, do perfil de cada linha.
         /// Em texto latino as letras altas (b d f h k l t, maiúsculas) são bem mais comuns que as que descem (g j p q y), então a
         /// cauda do perfil aponta para o TOPO das letras: em texto em pé, medido do topo para a base, a assimetria é negativa.
-        static void Voto(double[] p, int n, out double voto, out int linhas)
+        /// z diz o quanto as linhas concordam (média / erro padrão); faixas recebe o começo e o fim de cada linha.
+        static void Voto(double[] p, int n, out double voto, out double z, out int linhas, System.Collections.Generic.List<int> faixas)
         {
+            var assim = new System.Collections.Generic.List<double>();
             var s = new double[n];
             double max = 0;
             for (int i = 0; i < n; i++)
@@ -614,7 +796,17 @@ namespace Digitalizar
             }
             double th = 0.05 * max;
             double soma = 0, pesos = 0; linhas = 0;
+            // altura típica das linhas: faixas bem mais finas (riscos de tabela, sublinhados) não são texto
+            var alturas = new System.Collections.Generic.List<int>();
             int ini = -1;
+            for (int i = 0; i <= n; i++)
+            {
+                bool dentro = i < n && s[i] > th;
+                if (dentro && ini < 0) ini = i;
+                if (!dentro && ini >= 0) { if (i - ini >= 4 && i - ini <= 80) alturas.Add(i - ini); ini = -1; }
+            }
+            alturas.Sort();
+            int minima = alturas.Count == 0 ? 4 : alturas[alturas.Count * 6 / 10] / 2;
             for (int i = 0; i <= n; i++)
             {
                 bool dentro = i < n && s[i] > th;
@@ -623,7 +815,7 @@ namespace Digitalizar
                 {
                     int a = ini, b = i - 1; ini = -1;
                     int len = b - a + 1;
-                    if (len < 4 || len > 80) continue;
+                    if (len < 4 || len > 80 || len < minima) continue;
                     double massa = 0, mom = 0;
                     for (int k = a; k <= b; k++) { massa += p[k]; mom += p[k] * k; }
                     if (massa <= 0) continue;
@@ -635,9 +827,15 @@ namespace Digitalizar
                     soma += massa * sk;
                     pesos += massa;
                     linhas++;
+                    assim.Add(sk); faixas.Add(a); faixas.Add(b);
                 }
             }
             voto = pesos > 0 ? soma / pesos : 0;
+            double media = 0, desvio = 0;
+            for (int i = 0; i < linhas; i++) media += assim[i];
+            if (linhas > 0) media /= linhas;
+            for (int i = 0; i < linhas; i++) desvio += (assim[i] - media) * (assim[i] - media);
+            z = linhas > 1 ? media / (Math.Sqrt(desvio / (linhas - 1) / linhas) + 1e-6) : 0;
         }
 
         // ------------------------------------------------------------ geometria

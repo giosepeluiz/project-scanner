@@ -46,6 +46,12 @@ namespace Digitalizar
             }
         }
 
+        /// Cópia independente desta página (editar uma não muda a outra)
+        public Pagina Duplicar(string modo)
+        {
+            return new Pagina(Imagens.Copia24(Original), Dpi, modo) { Pdf = Pdf };
+        }
+
         public void Dispose()
         {
             if (Original != null) Original.Dispose();
@@ -99,6 +105,18 @@ namespace Digitalizar
             p.Aplicar(Modo);                    // a página nasceu no modo que estava escolhido no início da digitalização
             Paginas.Add(p);
             atual = Paginas.Count - 1;
+            Pendente = EhPdf;
+        }
+
+        /// Duplica uma página: a cópia entra logo depois da original e fica selecionada
+        public void Duplicar(int i)
+        {
+            if (i < 0 || i >= Paginas.Count) return;
+            var copia = Paginas[i].Duplicar(Modo);
+            var ant = Paginas[atual];
+            if (ant.Atual != null) { ant.Atual.Dispose(); ant.Atual = null; }
+            Paginas.Insert(i + 1, copia);
+            atual = i + 1;
             Pendente = EhPdf;
         }
 
@@ -160,7 +178,6 @@ namespace Digitalizar
         public void Salvar(string pasta)
         {
             if (Paginas.Count == 0) return;
-            Pendente = false;
             if (Caminho == null) Caminho = Imagens.NovoCaminho(pasta, Tipo);
             if (EhPdf)
             {
@@ -181,6 +198,7 @@ namespace Digitalizar
                 var p = Paginas[0];
                 Imagens.GuardarEm(p.Atual, Caminho, p.Dpi);
             }
+            Pendente = false;       // só depois de gravar: se o disco falhar, o PDF continua marcado como não salvo
         }
 
         public void Dispose()

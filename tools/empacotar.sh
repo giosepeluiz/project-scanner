@@ -15,17 +15,17 @@ TMP=$(mktemp -d)
 echo "» PC (Mono)"
 cd "$RAIZ/src"
 mcs -nowarn:0649 -target:winexe -out:"$TMP/Digitalizar.exe" -win32icon:Digitalizar.ico \
-  -resource:Digitalizar.ico,Digitalizar.ico -resource:idiomas.tsv,idiomas.tsv \
+  -resource:Digitalizar.ico,Digitalizar.ico -resource:idiomas.tsv,idiomas.tsv -resource:fontes/Ubuntu-Regular.ttf,Ubuntu-Regular.ttf -resource:fontes/Ubuntu-Bold.ttf,Ubuntu-Bold.ttf \
   $(for t in 16 20 24 32 40 48 64; do echo -n "-resource:icones/Digitalizar_$t.png,ico_$t.png "; done) \
   -r:System.Windows.Forms.dll -r:System.Drawing.dll -r:Microsoft.CSharp.dll -r:System.Core.dll -r:System.dll \
   -r:System.IO.Compression.dll -r:System.IO.Compression.FileSystem.dll *.cs
 mkdir -p "$TMP/win" "$TMP/lin/icones"
-cp "$TMP/Digitalizar.exe" "$RAIZ/LICENSE" "$TMP/win/"
-cp "$TMP/Digitalizar.exe" "$RAIZ/LICENSE" digitalizar.sh instalar-atalho.sh "$TMP/lin/"
+cp "$TMP/Digitalizar.exe" "$RAIZ/LICENSE" fontes/LICENCA-FONTE-UBUNTU.txt "$TMP/win/"
+cp "$TMP/Digitalizar.exe" "$RAIZ/LICENSE" fontes/LICENCA-FONTE-UBUNTU.txt digitalizar.sh instalar-atalho.sh "$TMP/lin/"
 cp icones/Digitalizar_64.png "$TMP/lin/icones/"
 rm -f "$SAIDA/Digitalizar-$V-windows.zip" "$SAIDA/Digitalizar-$V-linux.tar.gz"
-(cd "$TMP/win" && zip -q -X "$SAIDA/Digitalizar-$V-windows.zip" Digitalizar.exe LICENSE)
-(cd "$TMP/lin" && tar czf "$SAIDA/Digitalizar-$V-linux.tar.gz" Digitalizar.exe LICENSE digitalizar.sh instalar-atalho.sh icones)
+(cd "$TMP/win" && zip -q -X "$SAIDA/Digitalizar-$V-windows.zip" Digitalizar.exe LICENSE LICENCA-FONTE-UBUNTU.txt)
+(cd "$TMP/lin" && tar czf "$SAIDA/Digitalizar-$V-linux.tar.gz" Digitalizar.exe LICENSE LICENCA-FONTE-UBUNTU.txt digitalizar.sh instalar-atalho.sh icones)
 
 echo "» Android"
 (cd "$RAIZ/android" && ./build.sh)

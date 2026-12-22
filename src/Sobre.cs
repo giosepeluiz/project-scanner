@@ -44,7 +44,7 @@ namespace Digitalizar
             y += S(84);
 
             corpo.Controls.Add(Texto(
-                L.T("Programa de digitalização para Windows e Linux, com edição rápida da imagem (recorte, rotação, brilho, contraste, níveis, curvas e limiar). Funciona como executável portátil, sem instalação."), y, S(66)));
+                L.T("Programa de digitalização para Windows e Linux, com edição rápida da imagem (recorte, rotação, brilho, contraste, níveis, curvas e limiar)."), y, S(66)));
             y += S(74);
 
             // ---- autoria
@@ -88,7 +88,7 @@ namespace Digitalizar
             string[,] info =
             {
                 { L.T("Versão"), L.F("{0} (compilado em {1})", ver, compilado.ToString("dd/MM/yyyy")) },
-                { L.T("Plataforma"), Config.Windows ? "Windows 10 / 11 · .NET Framework " + Environment.Version : "Linux · Mono " + Environment.Version },
+                { L.T("Plataforma"), Config.Windows ? "Windows 10 / 11 · .NET Framework " + Environment.Version + (Atualizador.Instalado ? " · " + L.T("instalado") : Prefs.Portatil ? " · " + L.T("portátil") : "") : "Linux · Mono " + Environment.Version },
                 { L.T("Sistema"), Environment.OSVersion.VersionString + (Environment.Is64BitOperatingSystem ? " · 64 bits" : " · 32 bits") },
                 { L.T("Digitalização"), Config.Windows ? "WIA (Windows Image Acquisition)" : "SANE (scanimage)" },
                 { L.T("Formatos"), L.T("JPEG XL, JPEG, PNG e PDF") },
@@ -106,7 +106,7 @@ namespace Digitalizar
             y += tec.Height + S(18);
 
             // ---- botões
-            var copiar = new Botao(L.T("Copiar informações"), false, "") { Left = S(28), Top = y };
+            var copiar = new Botao(L.T("Copiar informações"), false, "copiar") { Left = S(28), Top = y };
             copiar.Click += (s, e) =>
             {
                 var txt = "Digitalizar " + ver + Environment.NewLine + L.T("Criado por") + " " + Autor +
@@ -128,6 +128,7 @@ namespace Digitalizar
         Panel Cartao(Control pai, int y, int altura)
         {
             var p = new Panel { Left = S(28), Top = y, Width = S(528), Height = altura, BackColor = Tema.CARD };
+            p.Paint += (s, e) => Tema.Moldurar(e.Graphics, p);
             pai.Controls.Add(p);
             return p;
         }

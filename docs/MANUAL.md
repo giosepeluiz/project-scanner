@@ -1,6 +1,6 @@
 # 📘 Manual do Digitalizar
 
-Guia completo de todas as funções da versão **3.2**. Para começar rápido, veja o [README](../README.md).
+Guia completo de todas as funções da versão **3.6**. Para começar rápido, veja o [README](../README.md).
 
 ## Índice
 1. [Instalação](#1-instalação)
@@ -18,17 +18,20 @@ Guia completo de todas as funções da versão **3.2**. Para começar rápido, v
 ## 1. Instalação
 
 ### Windows 10 / 11
-1. Baixe o `Digitalizar-3.2.0-windows.zip` em [Releases](https://github.com/giosepeluiz/project-scanner/releases/latest).
-2. Descompacte onde quiser (pode ser num pendrive).
-3. Abra o `Digitalizar.exe`.
+**Instalador:** baixe o `Digitalizar-3.6.0-windows-setup.exe` em [Releases](https://github.com/giosepeluiz/project-scanner/releases/latest), abra e siga as telas. Ele instala só para o seu usuário, sem pedir administrador. Para atualizar, rode o instalador novo por cima; para remover, use *Configurações → Aplicativos*.
 
-Não é preciso instalar nada: o programa usa o .NET Framework, que já vem no Windows. Na primeira vez, se aparecer *"O Windows protegeu o computador"*, clique em **Mais informações → Executar assim mesmo**.
+**Portátil:**
+1. Baixe o `Digitalizar-3.6.0-windows.zip` na mesma página.
+2. Descompacte onde quiser (pode ser num pendrive).
+3. Abra o `Digitalizar.exe`. As configurações ficam na pasta `data`, ao lado dele.
+
+Não é preciso instalar mais nada: o programa usa o .NET Framework, que já vem no Windows. Na primeira vez, se aparecer *"O Windows protegeu o computador"*, clique em **Mais informações → Executar assim mesmo**.
 
 ### Linux
 ```bash
 sudo apt install mono-complete sane-utils   # requisitos (Debian/Ubuntu/Mint)
 sudo apt install hplip                      # drivers HP, se for o caso
-tar -xzf Digitalizar-3.2.0-linux.tar.gz && cd Digitalizar
+tar -xzf Digitalizar-3.6.0-linux.tar.gz && cd Digitalizar
 ./digitalizar.sh                            # abre o programa
 ./instalar-atalho.sh                        # cria o atalho no menu (opcional)
 ```
@@ -65,7 +68,8 @@ Cada opção é um card: clique para abrir a lista e escolher.
 | **Scanner** | Scanners encontrados no computador. **Detectar** procura de novo | A HP, se houver |
 | **Fonte** | Área do vidro | Área do vidro |
 | **Tamanho do documento** | A4, A5, A6, B5, B6, Carta, Executivo, Foto 10 × 15, Foto 13 × 18, Cartão de visita, Área máxima do vidro | A4 |
-| **Tipo de arquivo** | JPEG, PNG, PDF | JPEG |
+| **Tipo de arquivo** | JPEG XL, JPEG, PNG, PDF | JPEG XL |
+| **Otimizar** | Ligado ou desligado: tira bordas pretas, endireita e orienta a página | Ligado |
 | **Modo de cor** | Cor, Cinza, Preto e branco | Preto e branco |
 | **Resolução (DPI)** | 75, 150, 300, 600, 1200 | 300 |
 | **Salvar arquivo em** | Clique para escolher a pasta; **Padrão** volta à original | *Scanned Documents* |
@@ -112,6 +116,9 @@ Os arquivos são salvos automaticamente com o nome `Scan_AAAA-MM-DD_HHMMSS` mais
 
 Em janelas estreitas, os botões mostram só o ícone; passe o mouse para ver o nome.
 
+### PDF de várias páginas
+Com o tipo **PDF**, use o **+** para digitalizar a próxima página. O botão direito numa miniatura duplica, edita ou exclui a página. O arquivo só é gravado em **Salvar PDF** ou **Salvar como**.
+
 ---
 
 ## 5. Edição rápida
@@ -121,12 +128,12 @@ Em janelas estreitas, os botões mostram só o ícone; passe o mouse para ver o 
 A pré-visualização atualiza na hora. Ao salvar, tudo é aplicado na **resolução original**.
 
 ### Girar
-- **Ângulo:** −180° a +180°. Perto de 0°, ±45°, ±90°, ±135° ou 180°, o slider **encaixa** sozinho.
+- **Ângulo:** −180° a +180°. Os botões **−1°** e **+1°** fazem o ajuste fino.
 - **↺ 90° / ↻ 90°:** giram um quarto de volta para cada lado.
 
 ### Recortar
 1. Clique em **Recortar**.
-2. Arraste na imagem para marcar a área. Arraste por dentro para mover, ou pelos cantos para redimensionar.
+2. Arraste na imagem para marcar a área que **fica**, em magenta. O resto é cortado. Arraste por dentro para mover, ou pelos cantos para redimensionar.
 3. Clique em **Concluir** ou tecle **Enter**.
 
 **Remover recorte** volta à imagem inteira.
@@ -173,16 +180,18 @@ Ligue **Ativar limiar** para converter em preto e branco puro e ajuste o ponto d
 ![Opções](screenshots/08-opcoes.png)
 
 - **Idioma:** na primeira vez, o programa usa o idioma do sistema (ou inglês, se o idioma do sistema não estiver disponível). Escolha outro na lista. Os principais aparecem primeiro: Português (Brasil), Português (Portugal), English (US), English (UK) e Español. Depois de um traço vêm Deutsch, Français, Italiano, Nederlands, Polski, Русский, Türkçe, Українська, 日本語 e 中文. Para aplicar, clique em **Reiniciar agora**. A opção **Idioma do sistema** volta a seguir o idioma do Windows ou do Linux.
-- **Tema:** Claro, Escuro ou *Usar o tema do Windows*. Este último muda sozinho quando o Windows muda.
+- **Tema:** Digitalizar, Ubuntu, Windows 8 Metro ou macOS. Muda na hora.
+- **Modo:** Claro, Escuro ou *Usar o tema do Windows*. Este último muda sozinho quando o Windows muda.
 - **Cor de destaque:** 10 cores ou a cor de destaque do Windows (círculo com o ícone de sistema). O tom é ajustado automaticamente para o modo claro ou escuro.
 
 ![Tema claro](screenshots/04-tema-claro.png)
 
 ### O que fica guardado
-Tudo o que você escolhe é lembrado na próxima vez: idioma, tema, cor de destaque, scanner, tamanho do documento, tipo de arquivo, modo de cor, resolução, pasta de destino, painel recolhido ou expandido, tamanho e posição da janela (e se estava maximizada) e o valor do Recorte rápido. Os valores de fábrica (A4, JPEG, Preto e branco, 300 DPI) só são usados na primeira vez.
+Tudo o que você escolhe é lembrado na próxima vez: idioma, tema, cor de destaque, scanner, tamanho do documento, tipo de arquivo, modo de cor, resolução, pasta de destino, painel recolhido ou expandido, tamanho e posição da janela (e se estava maximizada) e o valor do Recorte rápido. Os valores de fábrica (A4, JPEG XL, Preto e branco, 300 DPI) só são usados na primeira vez.
 
 As escolhas ficam guardadas em:
-- Windows: `%APPDATA%\Digitalizar\config.ini`
+- Windows, instalado: `%APPDATA%\Digitalizar\config.ini`
+- Windows, portátil: `data\config.ini`, ao lado do programa
 - Linux: `~/.config/Digitalizar/config.ini`
 
 ---

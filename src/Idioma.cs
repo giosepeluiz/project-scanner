@@ -65,6 +65,13 @@ namespace Digitalizar
             if (culturaSistema == null) culturaSistema = CultureInfo.CurrentUICulture;
             Escolhido = Prefs.Obter("idioma", Sistema);
             Atual = Escolhido == Sistema || !nomes.ContainsKey(Escolhido) ? Detectar() : Escolhido;
+            Usar(Atual);
+        }
+
+        /// Troca o idioma em uso, sem mexer nas preferências
+        public static void Usar(string codigo)
+        {
+            Atual = codigo;
             tabela = Carregar(Atual);
             try { System.Threading.Thread.CurrentThread.CurrentUICulture = new CultureInfo(Atual); } catch { }
         }

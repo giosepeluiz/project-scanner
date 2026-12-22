@@ -1,8 +1,9 @@
 // Otimização automática da página, toda no aparelho (sem internet e sem IA):
 //   1) tira as bordas pretas da tampa do scanner e endireita a página (retângulo de menor área em volta dela);
-//   2) sem borda detectada, corrige a inclinação do texto (perfil de projeção);
+//   2) sem borda detectada, corrige a inclinação do texto (perfil de projeção), até com a folha de lado e sem cortar escrita nos cantos;
 //   3) acerta a orientação pelas linhas de texto: põe o texto na horizontal (90° horário é o padrão quando o lado é incerto);
-//      o giro de 180° só acontece com certeza.
+//      o giro de 180° só acontece com certeza. O lado "em cima" sai de duas pistas: a forma das letras e o alinhamento das linhas.
+// A tinta é medida contra o papel em volta dela (não contra a página toda): lápis fraco e sombra não atrapalham.
 // Mesma lógica do PC (src/Otimizar.cs): as duas versões tomam as mesmas decisões.
 package io.github.giosepeluiz.digitalizar;
 
@@ -14,7 +15,11 @@ final class Otimizar {
     private Otimizar() {}
 
     static final int LADO = 1000;                 // maior lado da imagem reduzida usada na análise
-    static final double LIMITE_FORTE = 0.10;      // assimetria para virar a rotação de 90° para o lado menos provável
+    static final double LIMITE_FORTE = 0.05;      // assimetria para virar a rotação de 90° para o lado menos provável
+    static final double LIMITE_Z = 3.0;           // quanto as linhas precisam concordar entre si (média / erro padrão)
+    static final int DEGRAU = 30;                 // salto de tom mínimo entre o preto do scanner e o papel (sombra e foto mudam aos poucos)
+    static final int LADRILHO = 24;               // blocos em que o tom do papel é medido, em px reduzidos
+    static final double CONTRASTE = 0.84;         // tinta = mais escura que 84% do papel em volta
     static final double LIMITE_ASSIM = 0.04;      // assimetria mínima para confiar na orientação
     static final long MAX_PIXELS = 30000000L;     // acima disso não otimiza (memória do celular)
 
@@ -73,7 +78,8 @@ final class Otimizar {
         boolean mudou = false;
 
         double[] pg = new double[5];   // cx, cy, rw, rh, ang
-        if (acharPagina(g, sw, sh, pg)) {
+        // página do tamanho da imagem não é moldura do scanner: segue para a correção pelo texto
+        if (acharPagina(g, sw, sh, pg) && pg[2] * pg[3] < 0.985 * sw * sh) {
             double fx = (pg[0] + 0.5) * f - 0.5, fy = (pg[1] + 0.5) * f - 0.5;
             int nw = (int) Math.round(pg[2] * f), nh = (int) Math.round(pg[3] * f);
             if (nw >= 16 && nh >= 16) {
@@ -100,8 +106,14 @@ final class Otimizar {
             if (mudou) { swa = cw / fa; sha = ch / fa; ga = reduzir(cur, cw, fa, swa, sha); }
             double d = anguloTexto(ga, swa, sha);
             if (Math.abs(d) >= 0.2) {
-                cur = amostrar(cur, cw, ch, (cw - 1) / 2.0, (ch - 1) / 2.0, d * Math.PI / 180, cw, ch);
-                mudou = true;
+                double rad = d * Math.PI / 180;
+                int nw = cw, nh = ch;
+                if (perdeTinta(ga, swa, sha, rad)) {    // a folha torta passaria dos cantos: aumenta a imagem em vez de cortar a escrita
+                    double c = Math.abs(Math.cos(rad)), s = Math.abs(Math.sin(rad));
+                    nw = (int) Math.round(cw * c + ch * s); nh = (int) Math.round(cw * s + ch * c);
+                }
+                cur = amostrar(cur, cw, ch, (cw - 1) / 2.0, (ch - 1) / 2.0, rad, nw, nh);
+                cw = nw; ch = nh; mudou = true;
                 log.append("texto; ");
             }
         }
@@ -169,7 +181,21 @@ final class Otimizar {
             if (dark >= comp * 0.4) { ultimo = k; falhas = 0; }
             else if (++falhas > 3) break;
         }
-        return ultimo < 0 ? 0 : ultimo + 1 + 2;
+        if (ultimo < 0) return 0;
+        // a faixa preta termina de repente; uma sombra ou uma foto escura, aos poucos
+        double faixa = 0, papel = 0;
+        for (int i = 0; i < comp; i++) {
+            faixa += ponto(g, sw, sh, lado, ultimo, i);
+            papel += ponto(g, sw, sh, lado, ultimo + 4, i);
+        }
+        return papel - faixa >= DEGRAU * (double) comp ? ultimo + 1 + 2 : 0;
+    }
+
+    /** Ponto i da linha que está a k px da borda "lado" */
+    static int ponto(byte[] g, int sw, int sh, int lado, int k, int i) {
+        if (lado == 0) return (g[i * sw + k] & 255);
+        if (lado == 2) return (g[i * sw + sw - 1 - k] & 255);
+        return lado == 1 ? (g[k * sw + i] & 255) : (g[(sh - 1 - k) * sw + i] & 255);
     }
 
     static int otsu(byte[] g, int n) {
@@ -189,6 +215,55 @@ final class Otimizar {
             if (v > melhor) { melhor = v; limiar = t; }
         }
         return limiar;
+    }
+
+    /** Máscara de tinta: compara cada ponto com o tom do papel em volta (o mais claro dos blocos vizinhos, sem os 10% mais claros) */
+    static boolean[] tinta(byte[] g, int sw, int sh, int[] saida) {
+        int bw = (sw + LADRILHO - 1) / LADRILHO, bh = (sh + LADRILHO - 1) / LADRILHO;
+        int[] papel = new int[bw * bh];
+        int[] hist = new int[256];
+        for (int by = 0; by < bh; by++)
+            for (int bx = 0; bx < bw; bx++) {
+                Arrays.fill(hist, 0);
+                int x1 = Math.min(sw, (bx + 1) * LADRILHO), y1 = Math.min(sh, (by + 1) * LADRILHO), n = 0;
+                for (int y = by * LADRILHO; y < y1; y++)
+                    for (int x = bx * LADRILHO; x < x1; x++) { hist[(g[y * sw + x] & 255)]++; n++; }
+                int falta = n / 10, v = 255;
+                while (v > 0 && (falta -= hist[v]) >= 0) v--;
+                papel[by * bw + bx] = v;
+            }
+        int[] viz = new int[bw * bh];
+        for (int by = 0; by < bh; by++)
+            for (int bx = 0; bx < bw; bx++) {
+                int m = 0;
+                for (int j = Math.max(0, by - 1); j <= Math.min(bh - 1, by + 1); j++)
+                    for (int i = Math.max(0, bx - 1); i <= Math.min(bw - 1, bx + 1); i++) if (papel[j * bw + i] > m) m = papel[j * bw + i];
+                viz[by * bw + bx] = (int)(m * CONTRASTE);
+            }
+        boolean[] t = new boolean[sw * sh];
+        int total = 0;
+        for (int y = 0; y < sh; y++)
+            for (int x = 0; x < sw; x++)
+                if ((g[y * sw + x] & 255) < viz[y / LADRILHO * bw + x / LADRILHO]) { t[y * sw + x] = true; total++; }
+        saida[0] = total;
+        return t;
+    }
+
+    /** true se girar pelo ângulo, sem aumentar a imagem, jogaria tinta para fora dela */
+    static boolean perdeTinta(byte[] g, int sw, int sh, double a) {
+        int fora = 0;
+        int[] tot = new int[1];
+        boolean[] t = tinta(g, sw, sh, tot);
+        int total = tot[0];
+        double c = Math.cos(a), s = Math.sin(a), mx = (sw - 1) / 2.0, my = (sh - 1) / 2.0;
+        int margem = Math.max(2, sw / 100);         // o serrilhado colado na borda do scanner não conta
+        for (int y = margem; y < sh - margem; y++)
+            for (int x = margem; x < sw - margem; x++)
+                if (t[y * sw + x]) {
+                    double dx = x - mx, dy = y - my;
+                    if (Math.abs(dx * c + dy * s) > mx || Math.abs(-dx * s + dy * c) > my) fora++;
+                }
+        return fora > Math.max(20, total / 500);
     }
 
     // ------------------------------------------------------------ 1) página e bordas pretas
@@ -266,6 +341,15 @@ final class Otimizar {
                 if (borda) chaves[m++] = (long) x * 100000L + y;
             }
         if (m < 8) return false;
+        // o encontro do papel com o fundo do scanner é um degrau; sombra não é borda
+        double salto = 0; int medidos = 0;
+        for (int i = 0; i < m; i++) {
+            int x = (int) (chaves[i] / 100000L), y = (int) (chaves[i] % 100000L);
+            if (x < 3 || y < 3 || x > sw - 4 || y > sh - 4) continue;
+            int e = g[y * sw + x - 3] & 255, d = g[y * sw + x + 3] & 255, c1 = g[(y - 3) * sw + x] & 255, b1 = g[(y + 3) * sw + x] & 255;
+            salto += Math.max(Math.abs(e - d), Math.abs(c1 - b1)); medidos++;
+        }
+        if (medidos > 0 && salto / medidos < DEGRAU) return false;
         long[] ord = Arrays.copyOf(chaves, m);
         Arrays.sort(ord);
         double[] px = new double[m], py = new double[m];
@@ -319,7 +403,6 @@ final class Otimizar {
         return (maxU - minU) * (maxV - minV);
     }
 
-    /** Casco convexo (cadeia monótona); os pontos já chegam ordenados por x e depois y. Devolve {xs, ys, {n}}. */
     static double[][] casco(double[] px, double[] py, int n) {
         double[] hx = new double[2 * n + 2], hy = new double[2 * n + 2];
         int k = 0;
@@ -340,58 +423,67 @@ final class Otimizar {
     }
 
     // ------------------------------------------------------------ 2) inclinação do texto
+    /** Ângulo (graus) em que as linhas de texto ficam mais "afiadas"; 0 se não há certeza.
+     *  Mede as linhas deitadas e em pé (folha de lado) e usa a direção mais nítida. */
     static double anguloTexto(byte[] g, int sw, int sh) {
-        int n = sw * sh;
-        int T = Math.min(170, Math.max(60, otsu(g, n)));
-        int total = 0;
-        for (int i = 0; i < n; i++) if ((g[i] & 255) < T) total++;
-        if (total < 300 || total > n * 0.5) return 0;
-        int passo = Math.max(1, total / 60000);
-        double[] xs = new double[total / passo + 2], ys = new double[total / passo + 2];
+        int[] tot = new int[1];
+        boolean[] tinta = tinta(g, sw, sh, tot);
+        int total = tot[0];
+        if (total < 300 || total > sw * sh * 0.5) return 0;
+        int passo = Math.max(1, total / 40000);
+        double[] xs = new double[total / passo + 2]; double[] ys = new double[total / passo + 2];
         int m = 0, c = 0;
         for (int y = 0; y < sh; y++)
             for (int x = 0; x < sw; x++)
-                if ((g[y * sw + x] & 255) < T) { if (c++ % passo == 0) { xs[m] = x; ys[m] = y; m++; } }
-        double s0 = pontuacaoLinhas(xs, ys, m, 0, sw, sh);
+                if (tinta[y * sw + x]) { if (c++ % passo == 0) { xs[m] = x; ys[m] = y; m++; } }
+        double[] h = new double[2], v = new double[2];      // ângulo e pontuação
+        boolean okH = melhorAngulo(xs, ys, m, sw, sh, false, h), okV = melhorAngulo(xs, ys, m, sw, sh, true, v);
+        // pontuação média por linha de pixels, para comparar as duas direções
+        if (v[1] * sw > h[1] * sh) return okV ? v[0] : 0;
+        return okH ? h[0] : 0;
+    }
+
+    static boolean melhorAngulo(double[] xs, double[] ys, int m, int sw, int sh, boolean vert, double[] saida) {
+        double s0 = pontuacaoLinhas(xs, ys, m, 0, sw, sh, vert);
         double melhorS = s0, melhorT = 0;
-        for (double t = -7; t <= 7 + 1e-9; t += 0.25) {
-            double s = pontuacaoLinhas(xs, ys, m, t * Math.PI / 180, sw, sh);
+        for (int k = -60; k <= 60; k++) {             // ±15°, de 0.25 em 0.25
+            double t = k * 0.25, s = pontuacaoLinhas(xs, ys, m, t * Math.PI / 180, sw, sh, vert);
             if (s > melhorS * (1 + 1e-12)) { melhorS = s; melhorT = t; }
         }
         double t0 = melhorT;
-        for (double t = t0 - 0.25; t <= t0 + 0.25 + 1e-9; t += 0.05) {
-            double s = pontuacaoLinhas(xs, ys, m, t * Math.PI / 180, sw, sh);
+        for (int k = -5; k <= 5; k++) {
+            double t = t0 + k * 0.05, s = pontuacaoLinhas(xs, ys, m, t * Math.PI / 180, sw, sh, vert);
             if (s > melhorS * (1 + 1e-12)) { melhorS = s; melhorT = t; }
         }
-        if (melhorS < s0 * 1.03) return 0;
-        return melhorT;
+        saida[0] = melhorT; saida[1] = melhorS;
+        // quanto maior o giro, maior a certeza exigida
+        return melhorS >= s0 * (Math.abs(melhorT) > 7 ? 1.3 : 1.03);
     }
 
-    static double pontuacaoLinhas(double[] xs, double[] ys, int m, double a, int sw, int sh) {
+    static double pontuacaoLinhas(double[] xs, double[] ys, int m, double a, int sw, int sh, boolean vert) {
         double c = Math.cos(a), s = Math.sin(a);
-        int off = (int) (sw * Math.abs(s)) + 2;
-        int tam = sh + 2 * off + 4;
+        int off = (int)((vert ? sh : sw) * Math.abs(s)) + 2;
+        int tam = (vert ? sw : sh) + 2 * off + 4;
         int[] hist = new int[tam];
         for (int i = 0; i < m; i++) {
-            int b = (int) Math.floor(-xs[i] * s + ys[i] * c) + off;
+            int b = (int)Math.floor(vert ? xs[i] * c + ys[i] * s : -xs[i] * s + ys[i] * c) + off;
             if (b < 0) b = 0; if (b >= tam) b = tam - 1;
             hist[b]++;
         }
         double soma = 0;
-        for (int i = 0; i < tam; i++) soma += (double) hist[i] * hist[i];
+        for (int i = 0; i < tam; i++) soma += (double)hist[i] * hist[i];
         return soma;
     }
 
     // ------------------------------------------------------------ 3) orientação
     /** Rotação (graus, horário): 0, 90, 180 ou 270. Decide o eixo do texto (retrato/paisagem); o giro de 180° exige certeza. */
     static int orientacao(byte[] g, int sw, int sh) {
-        int n = sw * sh;
-        int T = Math.min(170, Math.max(60, otsu(g, n)));
-        boolean[] tinta = new boolean[n];
-        int total = 0;
-        for (int i = 0; i < n; i++) if ((g[i] & 255) < T) { tinta[i] = true; total++; }
-        if (total < 300 || total > n * 0.5) return 0;
+        int[] tot = new int[1];
+        boolean[] tinta = tinta(g, sw, sh, tot);
+        int total = tot[0];
+        if (total < 300 || total > sw * sh * 0.5) return 0;
         removerLinhas(tinta, sw, sh);
+        removerManchas(tinta, sw, sh);
 
         double[] R = new double[sh], C = new double[sw];
         int tinta2 = 0;
@@ -411,16 +503,68 @@ final class Otimizar {
         }
         if (eixo == 0) return 0;
 
-        if (eixo > 0) {
-            double[] v = voto(R, sh);
-            if (v[1] >= 3 && v[0] > LIMITE_ASSIM) return 180;
-            return 0;
-        }
+        if (eixo > 0) return invertido(tinta, sw, sh, LIMITE_ASSIM) ? 180 : 0;
         // Texto na vertical: 90° horário é o padrão (folha escrita na horizontal e colocada de lado no scanner,
-        // com o topo das letras para a esquerda). Só gira para o outro lado se a assimetria das letras for bem clara.
-        double[] v = voto(C, sw);
-        if (v[1] >= 3 && v[0] > LIMITE_FORTE) return 270;
-        return 90;
+        // com o topo das letras para a esquerda). Só gira para o outro lado se as pistas forem claras.
+        boolean[] deitada = new boolean[tinta.length];
+        for (int y = 0; y < sh; y++)
+            for (int x = 0; x < sw; x++) if (tinta[y * sw + x]) deitada[x * sh + (sh - 1 - y)] = true;     // já girada 90° horário
+        return invertido(deitada, sh, sw, LIMITE_FORTE) ? 270 : 90;
+    }
+
+    /** O texto (com as linhas na horizontal) está de cabeça para baixo? Só diz que sim com certeza. Duas pistas:
+     *   - forma das letras: a cauda do perfil de cada linha aponta para o topo, e quase todas as linhas precisam concordar;
+     *   - alinhamento: em texto normal as linhas começam juntas à esquerda e terminam em pontos variados; de cabeça para baixo é o contrário. */
+    static boolean invertido(boolean[] t, int w, int h, double limite) {
+        double[] p = new double[h];
+        for (int y = 0; y < h; y++) {
+            for (int x = 0; x < w; x++) if (t[y * w + x]) p[y]++;
+            p[y] /= w;
+        }
+                java.util.ArrayList<Integer> faixas = new java.util.ArrayList<Integer>();
+        double[] r = voto(p, h, faixas);
+        double v = r[0], z = r[2]; int linhas = (int) r[1];
+        int margem = alinhamento(t, w, faixas);
+        if (margem < 0) return false;                               // começa alinhado à esquerda: está em pé
+        if (linhas >= 5 && v > limite && z > LIMITE_Z) return true;
+        return margem > 0 && v > -limite / 2;                       // termina alinhado à direita, e as letras não dizem o contrário
+    }
+
+    /** 1 = linhas alinhadas só à direita (texto invertido), -1 = só à esquerda (em pé), 0 = não dá para dizer */
+    static int alinhamento(boolean[] t, int w, java.util.ArrayList<Integer> faixas) {
+        int n = faixas.size() / 2, k = 0;
+        int[] ini = new int[n]; int[] fim = new int[n];
+        double soma = 0;
+        for (int i = 0; i < n; i++) {
+            int a = faixas.get(2 * i), b = faixas.get(2 * i + 1), x0 = -1, x1 = -1;
+            int recente = 0;
+            int[] col = new int[w];
+            for (int y = a; y <= b; y++) for (int x = 0; x < w; x++) if (t[y * w + x]) col[x]++;
+            for (int x = 0; x < w; x++) {                             // 3 pontos de tinta em 6 colunas: um cisco sozinho não conta
+                recente += col[x]; if (x >= 6) recente -= col[x - 6];
+                if (recente < 3) continue;
+                if (x0 < 0) { x0 = x; while (x0 > 0 && x0 > x - 6 && col[x0 - 1] > 0) x0--; }
+                if (col[x] > 0) x1 = x;
+            }
+            if (x0 < 0 || x1 - x0 < w * 0.08) continue;
+            ini[k] = x0; fim[k] = x1; soma += x1 - x0; k++;
+        }
+        if (k < 7 || soma / k < w * 0.2) return 0;                  // poucas linhas, ou só uma coluna de números
+        double e = maiorGrupo(ini, k, w), d = maiorGrupo(fim, k, w);
+        if (e >= 0.6 && e - d >= 0.3) return -1;
+        if (d >= 0.6 && d - e >= 0.3) return 1;
+        return 0;
+    }
+
+    /** Fração das linhas que começam (ou terminam) no mesmo lugar, com 1.2% da largura de folga */
+    static double maiorGrupo(int[] v, int n, int w) {
+        int folga = Math.max(3, (int)(w * 0.012)), melhor = 0;
+        for (int i = 0; i < n; i++) {
+            int c = 0;
+            for (int j = 0; j < n; j++) if (Math.abs(v[j] - v[i]) <= folga) c++;
+            if (c > melhor) melhor = c;
+        }
+        return (double)melhor / n;
     }
 
     /** Apaga da máscara as retas muito longas (bordas de tabela, moldura): não são texto. */
@@ -443,6 +587,29 @@ final class Otimizar {
                 while (y < sh && t[y * sw + x]) y++;
                 if (y - a > limV) for (int k = a; k < y; k++) t[k * sw + x] = false;
             }
+        }
+    }
+
+    /** Apaga manchas grandes nas duas direções (fotos, carimbos, desenhos cheios): também não são texto */
+    static void removerManchas(boolean[] t, int sw, int sh) {
+        int n = sw * sh;
+        boolean[] visto = new boolean[n];
+        int[] pilha = new int[n];
+        for (int s = 0; s < n; s++) {
+            if (!t[s] || visto[s]) continue;
+            int topo = 0, fim = 0; pilha[fim++] = s; visto[s] = true;      // fila: no fim, pilha[0..fim) é a mancha inteira
+            int x0 = sw, x1 = -1, y0 = sh, y1 = -1;
+            while (topo < fim) {
+                int p = pilha[topo++];
+                int x = p % sw, y = p / sw;
+                if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+                if (x > 0 && t[p - 1] && !visto[p - 1]) { visto[p - 1] = true; pilha[fim++] = p - 1; }
+                if (x < sw - 1 && t[p + 1] && !visto[p + 1]) { visto[p + 1] = true; pilha[fim++] = p + 1; }
+                if (y > 0 && t[p - sw] && !visto[p - sw]) { visto[p - sw] = true; pilha[fim++] = p - sw; }
+                if (y < sh - 1 && t[p + sw] && !visto[p + sw]) { visto[p + sw] = true; pilha[fim++] = p + sw; }
+            }
+            if (x1 - x0 > 60 && y1 - y0 > 60 && fim > (x1 - x0) * (y1 - y0) * 0.25)
+                for (int i = 0; i < fim; i++) t[pilha[i]] = false;
         }
     }
 
@@ -513,8 +680,12 @@ final class Otimizar {
         return e / n;
     }
 
-    /** Assimetria média (ponderada pela tinta) do perfil de cada linha de texto. Devolve {voto, linhas}. */
-    static double[] voto(double[] p, int n) {
+    /** Separa as linhas de texto no perfil p e devolve a assimetria (skewness) média, ponderada pela tinta, do perfil de cada linha.
+     *  Em texto latino as letras altas (b d f h k l t, maiúsculas) são bem mais comuns que as que descem (g j p q y), então a
+     *  cauda do perfil aponta para o TOPO das letras: em texto em pé, medido do topo para a base, a assimetria é negativa.
+     *  z diz o quanto as linhas concordam (média / erro padrão); faixas recebe o começo e o fim de cada linha. */
+    /* {assimetria, linhas, z} */ static double[] voto(double[] p, int n, java.util.ArrayList<Integer> faixas) {
+        java.util.ArrayList<Double> assim = new java.util.ArrayList<Double>();
         double[] s = new double[n];
         double max = 0;
         for (int i = 0; i < n; i++) {
@@ -524,14 +695,23 @@ final class Otimizar {
         }
         double th = 0.05 * max;
         double soma = 0, pesos = 0; int linhas = 0;
+        // altura típica das linhas: faixas bem mais finas (riscos de tabela, sublinhados) não são texto
+        java.util.ArrayList<Integer> alturas = new java.util.ArrayList<Integer>();
         int ini = -1;
+        for (int i = 0; i <= n; i++) {
+            boolean dentro = i < n && s[i] > th;
+            if (dentro && ini < 0) ini = i;
+            if (!dentro && ini >= 0) { if (i - ini >= 4 && i - ini <= 80) alturas.add(i - ini); ini = -1; }
+        }
+        alturas.sort(null);
+        int minima = alturas.size() == 0 ? 4 : alturas.get(alturas.size() * 6 / 10) / 2;
         for (int i = 0; i <= n; i++) {
             boolean dentro = i < n && s[i] > th;
             if (dentro && ini < 0) ini = i;
             if (!dentro && ini >= 0) {
                 int a = ini, b = i - 1; ini = -1;
                 int len = b - a + 1;
-                if (len < 4 || len > 80) continue;
+                if (len < 4 || len > 80 || len < minima) continue;
                 double massa = 0, mom = 0;
                 for (int k = a; k <= b; k++) { massa += p[k]; mom += p[k] * k; }
                 if (massa <= 0) continue;
@@ -543,9 +723,16 @@ final class Otimizar {
                 soma += massa * sk;
                 pesos += massa;
                 linhas++;
+                assim.add(sk); faixas.add(a); faixas.add(b);
             }
         }
-        return new double[] { pesos > 0 ? soma / pesos : 0, linhas };
+        double voto = pesos > 0 ? soma / pesos : 0;
+        double media = 0, desvio = 0;
+        for (int i = 0; i < linhas; i++) media += assim.get(i);
+        if (linhas > 0) media /= linhas;
+        for (int i = 0; i < linhas; i++) desvio += (assim.get(i) - media) * (assim.get(i) - media);
+        double z = linhas > 1 ? media / (Math.sqrt(desvio / (linhas - 1) / linhas) + 1e-6) : 0;
+        return new double[] { voto, linhas, z };
     }
 
     // ------------------------------------------------------------ geometria

@@ -4,12 +4,12 @@
 
 # Project Scanner · Digitalizar
 
-### Digitalize, ajuste e compartilhe em segundos, sem instalar nada.
+### Digitalize, ajuste e compartilhe em segundos, sem complicação.
 
-[![Versão](https://img.shields.io/badge/versão-3.3.1-4cc2ff?style=for-the-badge)](https://github.com/giosepeluiz/project-scanner/releases/latest)
+[![Versão](https://img.shields.io/badge/versão-3.6.0-4cc2ff?style=for-the-badge)](https://github.com/giosepeluiz/project-scanner/releases/latest)
 [![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-0078d4?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/giosepeluiz/project-scanner/releases/latest)
 [![Linux](https://img.shields.io/badge/Linux-SANE-fcc624?style=for-the-badge&logo=linux&logoColor=black)](https://github.com/giosepeluiz/project-scanner/releases/latest)
-[![Android](https://img.shields.io/badge/Android-1.3.0-3ddc84?style=for-the-badge&logo=android&logoColor=white)](https://github.com/giosepeluiz/project-scanner/releases/tag/android-v1.3.0)
+[![Android](https://img.shields.io/badge/Android-1.5.1-3ddc84?style=for-the-badge&logo=android&logoColor=white)](https://github.com/giosepeluiz/project-scanner/releases/tag/android-v1.5.1)
 [![Licença MIT](https://img.shields.io/badge/licença-MIT-6ccb5f?style=for-the-badge)](LICENSE)
 
 **[⬇️ Baixar](#️-download)** · **[📖 Como usar](#-como-funciona-passo-a-passo)** · **[🕰️ Versões](#️-histórico-de-versões)** · **[🤝 Contribuir](#-código-aberto-contribua)**
@@ -18,7 +18,7 @@
 
 </div>
 
-> 🇬🇧 **English summary:** *Digitalizar* is a free, portable scanning app for Windows (WIA) and Linux (SANE). Scan to JPEG XL (lossless), JPEG, PNG or PDF, copy the image right after scanning, and crop, rotate or fix it in a built-in quick editor. Available in 15 languages (it starts in your system language) and remembers all your settings. No installation needed. There is also an **Android version** (network scanners + camera scan), see the [`android/`](android/) folder. Open source under the MIT license.
+> 🇬🇧 **English summary:** *Digitalizar* is a free, portable scanning app for Windows (WIA) and Linux (SANE). Scan to JPEG XL (lossless), JPEG, PNG or PDF, copy the image right after scanning, and crop, rotate or fix it in a built-in quick editor. Available in 15 languages (it starts in your system language) and remembers all your settings. Use the installer or the portable version. There is also an **Android version** (network scanners + camera scan), see the [`android/`](android/) folder. Open source under the MIT license.
 
 ---
 
@@ -28,7 +28,7 @@ Existem vários programas de digitalização por aí, e eu sei disso. O **Digita
 
 Então ele é, de propósito, **um aplicativo simples, com o básico bem feito**: você abre, escolhe as opções, digitaliza e pronto. O arquivo é salvo automaticamente e você já pode **copiar a imagem** para colar onde quiser (WhatsApp, e-mail, Affinity, Word…) logo depois de digitalizar, sem precisar abrir o arquivo.
 
-Com o tempo ele ganhou um editor rápido para corrigir a imagem, visual moderno no estilo do Windows 11, tema claro e escuro, cores de destaque e até uma versão para Linux. E continua leve: cabe num pendrive e não instala nada no seu computador.
+Com o tempo ele ganhou um editor rápido para corrigir a imagem, visual moderno no estilo do Windows 11, tema claro e escuro, cores de destaque e até uma versão para Linux. E continua leve: cabe num pendrive, e instalar é opcional.
 
 ## ✨ O que ele faz
 
@@ -41,13 +41,15 @@ Com o tempo ele ganhou um editor rápido para corrigir a imagem, visual moderno 
 | 📋 **Copiar logo depois de digitalizar** | É só colar com Ctrl+V onde quiser |
 | ✂️ **Edição rápida** | Recortar, girar, brilho, contraste, níveis, curvas e limiar, com pré-visualização ao vivo |
 | ↗️ **Compartilhar** | Abre a janela de compartilhamento do Windows |
-| 🌗 **Tema claro, escuro ou do sistema** | Mais 10 cores de destaque (ou a cor do próprio Windows) |
-| 📄 **PDF de várias páginas** | Com o tipo **PDF**, adicione páginas, exclua e comece outro PDF; faixa de miniaturas |
+| 🖥️ **Quatro temas** | Digitalizar, Ubuntu, Windows 8 Metro e macOS |
+| ✨ **Otimizar** | Tira as bordas pretas, endireita a página e acerta a orientação, sem internet e sem IA |
+| 🌗 **Modo claro, escuro ou do sistema** | Mais 10 cores de destaque (ou a cor do próprio Windows) |
+| 📄 **PDF de várias páginas** | Com o tipo **PDF**, adicione, duplique e exclua páginas e comece outro PDF; faixa de miniaturas |
 | 🎨 **Trocar o modo de cor depois** | Colorido, tons de cinza ou preto e branco mesmo depois de digitalizar |
 | 🔄 **Atualização no programa** | Aviso de nova versão com as notas, verificação automática ou manual |
 | 🌍 **15 idiomas** | Abre no idioma do sistema; português (Brasil e Portugal), inglês, espanhol e mais 10 nas Opções |
 | 💾 **Lembra tudo** | Idioma, tema, cor, scanner, tamanho, formato, resolução, pasta, painel e janela ficam guardados |
-| 🎒 **Portátil** | Um único arquivo, sem instalação |
+| 🎒 **Instalado ou portátil** | Instalador sem pedir administrador, ou portátil com as configurações na própria pasta |
 
 ## ⬇️ Download
 
@@ -55,14 +57,15 @@ Pegue a versão mais recente em **[Releases](https://github.com/giosepeluiz/proj
 
 | Sistema | Arquivo | Como usar |
 |---|---|---|
-| 🪟 **Windows 10/11** | [`Digitalizar-3.3.1-windows.zip`](https://github.com/giosepeluiz/project-scanner/releases/download/v3.3.1/Digitalizar-3.3.1-windows.zip) | Descompacte e abra o `Digitalizar.exe`. Pronto! |
-| 🐧 **Linux** | [`Digitalizar-3.3.1-linux.tar.gz`](https://github.com/giosepeluiz/project-scanner/releases/download/v3.3.1/Digitalizar-3.3.1-linux.tar.gz) | Descompacte e rode `./digitalizar.sh` (veja abaixo) |
-| 📱 **Android 10+** | [`Digitalizar-1.3.0-android.apk`](https://github.com/giosepeluiz/project-scanner/releases/download/android-v1.3.0/Digitalizar-1.3.0-android.apk) | Baixe no celular e toque para instalar. Veja a [versão Android](#-versão-para-android) |
+| 🪟 **Windows 10/11 · instalador** | [`Digitalizar-3.6.0-windows-setup.exe`](https://github.com/giosepeluiz/project-scanner/releases/download/v3.6.0/Digitalizar-3.6.0-windows-setup.exe) | Abra e siga as telas. Não precisa de administrador |
+| 🪟 **Windows 10/11 · portátil** | [`Digitalizar-3.6.0-windows.zip`](https://github.com/giosepeluiz/project-scanner/releases/download/v3.6.0/Digitalizar-3.6.0-windows.zip) | Descompacte e abra o `Digitalizar.exe`. Pronto! |
+| 🐧 **Linux** | [`Digitalizar-3.6.0-linux.tar.gz`](https://github.com/giosepeluiz/project-scanner/releases/download/v3.6.0/Digitalizar-3.6.0-linux.tar.gz) | Descompacte e rode `./digitalizar.sh` (veja abaixo) |
+| 📱 **Android 10+** | [`Digitalizar-1.5.1-android.apk`](https://github.com/giosepeluiz/project-scanner/releases/download/android-v1.5.1/Digitalizar-1.5.1-android.apk) | Baixe no celular e toque para instalar. Veja a [versão Android](#-versão-para-android) |
 
 > [!WARNING]
 > **Na primeira vez, o Windows pode mostrar um aviso azul ("O Windows protegeu o computador").** Isso acontece com todo programa sem assinatura digital paga. Clique em **Mais informações → Executar assim mesmo**. O código está todo aqui, aberto, para quem quiser conferir.
 >
-> 💡 **Dica:** clique com o botão direito no `.zip` baixado → **Propriedades** → marque **Desbloquear** → OK, e só depois extraia. Assim o aviso nem aparece. O hash SHA-256 de cada arquivo está nos anexos da release, para você conferir. Por enquanto o programa não tem assinatura digital; veja a [nota sobre assinatura de código](CODE_SIGNING.md).
+> 💡 **Dica:** clique com o botão direito no arquivo baixado → **Propriedades** → marque **Desbloquear** → OK, e só depois abra ou extraia. Assim o aviso nem aparece. O hash SHA-256 de cada arquivo está no `checksums.sha256` da release, para você conferir. Por enquanto o programa não tem assinatura digital; veja a [nota sobre assinatura de código](CODE_SIGNING.md).
 
 ### 🐧 No Linux
 
@@ -72,23 +75,23 @@ Você precisa do **Mono** (para rodar o programa) e do **SANE** (para falar com 
 sudo apt install mono-complete sane-utils    # Debian / Ubuntu / Mint
 sudo apt install hplip                       # se o scanner for HP (ex.: DeskJet 2700)
 
-tar -xzf Digitalizar-3.3.1-linux.tar.gz
+tar -xzf Digitalizar-3.6.0-linux.tar.gz
 cd Digitalizar
 ./digitalizar.sh                             # abre o programa
 ./instalar-atalho.sh                         # (opcional) cria o atalho no menu
 ```
 
-> As versões **1.0 e 2.x são só para Windows**. A versão para **Linux** existe a partir da **3.1** (a mais recente é a **3.3**).
+> As versões **1.0 e 2.x são só para Windows**. A versão para **Linux** existe a partir da **3.1** (a mais recente é a **3.6**).
 
 ## 📱 Versão para Android
 
-O **Digitalizar para Android** (versão **1.3.0**, que acompanha as funções da 3.3 do PC) fica na pasta [`android/`](android/) e tem release própria, com a tag `android-v1.3.0`. Ele faz tudo o que o PC faz com scanners de rede e **também digitaliza pela câmera**: um detector de documentos acha a folha, endireita e transforma a foto num scan.
+O **Digitalizar para Android** (versão **1.5.1**, que acompanha as funções da 3.5 do PC) fica na pasta [`android/`](android/) e tem release própria, com a tag `android-v1.5.1`. Ele faz tudo o que o PC faz com scanners de rede e **também digitaliza pela câmera**: um detector de documentos acha a folha, endireita e transforma a foto num scan.
 
 | | 🖥️ PC | 📱 Android |
 |---|---|---|
 | Origem | Scanner USB ou de rede (WIA / SANE) | Scanner de rede (eSCL / AirScan) **ou câmera** |
 | Salvar | Automático (o PDF espera o **Salvar PDF**) | **Só ao tocar em "Salvar"** |
-| PDF | **Várias páginas** (só com PDF), com adicionar e excluir | **Várias páginas** (só com PDF), com adicionar e excluir |
+| PDF | **Várias páginas** (só com PDF), com adicionar, duplicar e excluir | **Várias páginas** (só com PDF), com adicionar e excluir |
 | Cor | **Pode trocar depois** de digitalizar | **Pode trocar depois** de digitalizar |
 | Atualização | **Dentro do programa**, pelo GitHub | **Dentro do app**, pelo GitHub |
 | Linguagem | C# | Java puro, sem AndroidX |
@@ -123,8 +126,8 @@ Para trocar a pasta de destino, clique no card **Salvar arquivo em**; o link **P
 
 <img src="docs/screenshots/05-recorte.png" width="760" alt="Edição rápida: recorte">
 
-- **Girar:** slider de −180° a +180° que **encaixa sozinho a cada 45°**, mais botões para girar 90° para cada lado.
-- **Recortar:** clique em *Recortar*, arraste na imagem para marcar a área, mova o retângulo ou ajuste pelos cantos, e conclua com **Enter**.
+- **Girar:** slider de −180° a +180°, de **1 em 1°**, com os botões **−1°** e **+1°** e os de 90° para cada lado.
+- **Recortar:** clique em *Recortar*, arraste na imagem para marcar **a área que fica, em magenta** (o resto é cortado), mova o retângulo ou ajuste pelos cantos, e conclua com **Enter**.
 
 <img src="docs/screenshots/06-recorte-rapido-limiar.png" width="760" alt="Recorte rápido">
 
@@ -151,7 +154,8 @@ Para trocar a pasta de destino, clique no card **Salvar arquivo em**; o link **P
 - **⚙ Opções:**
   - **Atualizações:** o programa procura novas versões no GitHub ao abrir (dá para desligar) e o botão **Verificar agora** faz a busca na hora. Quando há versão nova, aparece um aviso com as notas; **Atualizar agora** baixa, troca o programa e reinicia.
   - **Idioma:** na primeira vez, o programa abre no idioma do sistema. Nas Opções dá para escolher outro: no topo da lista ficam Português (Brasil), Português (Portugal), English (US e UK) e Español; depois de um traço vêm Deutsch, Français, Italiano, Nederlands, Polski, Русский, Türkçe, Українська, 日本語 e 中文. O novo idioma vale ao reiniciar (há um botão **Reiniciar agora**).
-  - **Tema:** claro, escuro ou do Windows. Muda na hora.
+  - **Tema:** Digitalizar, Ubuntu, Windows 8 Metro ou macOS. Muda na hora.
+  - **Modo:** claro, escuro ou do sistema. Muda na hora.
   - **Cor de destaque:** 10 cores ou a cor do Windows. Muda na hora.
 
 > 💾 **Tudo o que você escolhe fica guardado:** idioma, tema, cor, scanner, tamanho do documento, tipo de arquivo, modo de cor, resolução, pasta, painel recolhido ou expandido, tamanho e posição da janela e o valor do Recorte rápido. Os padrões (A4, JPEG XL, Preto e branco, 300 DPI) só valem na primeira vez que o programa é aberto.
@@ -159,6 +163,13 @@ Para trocar a pasta de destino, clique no card **Salvar arquivo em**; o link **P
 <p>
 <img src="docs/screenshots/08-opcoes.png" width="340" alt="Opções">
 <img src="docs/screenshots/09-sobre.png" width="340" alt="Sobre">
+</p>
+
+
+<p>
+<img src="docs/screenshots/10-visual-ubuntu.png" width="280" alt="Tema Ubuntu">
+<img src="docs/screenshots/11-visual-metro.png" width="280" alt="Tema Windows 8 Metro">
+<img src="docs/screenshots/12-visual-macos.png" width="280" alt="Tema macOS">
 </p>
 
 - **Sobre (F1):** autoria, contato e informações técnicas, com um botão para copiá-las.
@@ -179,7 +190,7 @@ Quer mais detalhes? Veja o **[Manual completo](docs/MANUAL.md)**.
 ## 🕰️ Histórico de versões
 
 ### 🚀 Versão 3.x: "Cara nova" + "Muito prazer!" + "Fala a sua língua" + "Sempre atualizado"
-**Releases: [v3.5.1](https://github.com/giosepeluiz/project-scanner/releases/tag/v3.5.1) (mais recente) · [v3.5.0](https://github.com/giosepeluiz/project-scanner/releases/tag/v3.5.0) · [v3.4.0](https://github.com/giosepeluiz/project-scanner/releases/tag/v3.4.0) · [v3.3.1](https://github.com/giosepeluiz/project-scanner/releases/tag/v3.3.1) · [v3.3.0](https://github.com/giosepeluiz/project-scanner/releases/tag/v3.3.0) · [v3.2.0](https://github.com/giosepeluiz/project-scanner/releases/tag/v3.2.0) · [v3.1.0](https://github.com/giosepeluiz/project-scanner/releases/tag/v3.1.0)** · 🪟 Windows + 🐧 Linux
+**Releases: [v3.6.0](https://github.com/giosepeluiz/project-scanner/releases/tag/v3.6.0) (mais recente) · [v3.5.1](https://github.com/giosepeluiz/project-scanner/releases/tag/v3.5.1) · [v3.5.0](https://github.com/giosepeluiz/project-scanner/releases/tag/v3.5.0) · [v3.4.0](https://github.com/giosepeluiz/project-scanner/releases/tag/v3.4.0) · [v3.3.1](https://github.com/giosepeluiz/project-scanner/releases/tag/v3.3.1) · [v3.3.0](https://github.com/giosepeluiz/project-scanner/releases/tag/v3.3.0) · [v3.2.0](https://github.com/giosepeluiz/project-scanner/releases/tag/v3.2.0) · [v3.1.0](https://github.com/giosepeluiz/project-scanner/releases/tag/v3.1.0)** · 🪟 Windows + 🐧 Linux
 
 A maior atualização até agora. O programa passou a parecer (e se comportar como) um app nativo do Windows 11, e ainda ganhou uma versão para Linux.
 
@@ -202,6 +213,15 @@ A maior atualização até agora. O programa passou a parecer (e se comportar co
 - **15 idiomas.** O programa abre no idioma do sistema (ou em inglês, se o idioma do sistema não estiver na lista), e dá para trocar nas Opções. Os principais ficam no topo: Português (Brasil), Português (Portugal), English (US), English (UK) e Español. Depois vêm Deutsch, Français, Italiano, Nederlands, Polski, Русский, Türkçe, Українська, 日本語 e 中文 (simplificado).
 - **O programa lembra de tudo:** idioma, tema, cor, scanner, tamanho, tipo, modo de cor, resolução, pasta, painel recolhido ou expandido, tamanho e posição da janela (inclusive maximizada) e o valor do Recorte rápido.
 - Nas Opções, o tema "do sistema" aparece com o nome certo no Linux.
+
+**O que a 3.6 acrescentou:** 🎨
+- **Quatro temas:** Digitalizar, **Ubuntu**, **Windows 8 Metro** e **macOS**, cada um em claro e escuro, com formas, letras e botões próprios.
+- **Instalador para Windows**, com o visual do programa: sem administrador, em 15 idiomas, com desinstalador. A versão **portátil** continua e agora guarda as configurações na própria pasta.
+- **Recorte em magenta:** a área marcada é a que fica.
+- **Duplicar página** no PDF e **Salvar como** ao lado de **Salvar PDF**.
+- **Visual modernizado**, com ícones próprios, e **Otimizar** que corrige inclinações de até 15°.
+- **Atualização mais segura:** o arquivo baixado só é instalado se o SHA-256 conferir.
+- 📱 O Android continua na **1.5.1**; essas novidades são do PC.
 
 **O que a 3.5.1 corrigiu:** 🧭
 - **Otimizar** passa a pôr o texto na horizontal também em **croquis, números e letra de mão** (antes ignorava essas páginas) e a **remover faixas pretas finas** coladas na borda. Quando o texto está de lado e não há pista de qual lado é o "em cima", o padrão é girar 90° no sentido horário; o giro de 180° só acontece com certeza (use ↺/↻ 90° na edição rápida se precisar). No Android, a **1.5.1** traz o mesmo.
@@ -248,7 +268,7 @@ A maior atualização até agora. O programa passou a parecer (e se comportar co
 ### 🌱 Versão 1.0: "O começo de tudo"
 **Release: [v1.0.0](https://github.com/giosepeluiz/project-scanner/releases/tag/v1.0.0)** · 🪟 Windows
 
-A primeira versão: um executável de apenas **34 KB** que funciona sem instalar nada.
+A primeira versão: um executável de apenas **34 KB** que funciona sem complicação.
 - Reconhece o scanner pelo **WIA**, o mesmo sistema do app "Digitalizar" do Windows.
 - Fonte: área do vidro. Tipos: JPEG XL, JPEG, PNG e PDF. Modos: cor, cinza e preto e branco. Resoluções de 75 a 1200 DPI.
 - Salva na pasta *Documentos › Scanned Documents*, com opção de escolher outra.
@@ -265,12 +285,19 @@ cd src
 compilar.bat
 ```
 
+Para gerar os pacotes da versão (instalador, portátil, Linux, SHA-256 e SBOM) em `releases/`, no Windows:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\empacotar-pc.ps1
+```
+
 No Linux, compile com o Mono:
 
 ```bash
 cd src
 mcs -target:winexe -out:Digitalizar.exe -win32icon:Digitalizar.ico \
     -resource:Digitalizar.ico,Digitalizar.ico -resource:idiomas.tsv,idiomas.tsv \
+    -resource:fontes/Ubuntu-Regular.ttf,Ubuntu-Regular.ttf -resource:fontes/Ubuntu-Bold.ttf,Ubuntu-Bold.ttf \
     $(for t in 16 20 24 32 40 48 64; do echo -n "-resource:icones/Digitalizar_$t.png,ico_$t.png "; done) \
     -r:System.Windows.Forms.dll -r:System.Drawing.dll -r:Microsoft.CSharp.dll -r:System.Core.dll -r:System.dll \
     -r:System.IO.Compression.dll -r:System.IO.Compression.FileSystem.dll *.cs
@@ -287,12 +314,15 @@ mcs -target:winexe -out:Digitalizar.exe -win32icon:Digitalizar.ico \
 | `src/Comum.cs` | Scanner (WIA no Windows, SANE no Linux), processamento de imagem e gerador de PDF |
 | `src/Controles.cs` | Controles próprios: seletores, botões, sliders, switch, editor de curvas |
 | `src/Moldura.cs` | Barra de título integrada |
-| `src/Tema.cs` | Temas, cores de destaque e preferências guardadas (`config.ini`) |
+| `src/Tema.cs` · `src/fontes/` | Temas (Digitalizar, Ubuntu, Windows 8 Metro, macOS), fonte Ubuntu embutida (UFL 1.0), cores de destaque e preferências guardadas (`config.ini`) |
+| `src/Icones.cs` | Ícones desenhados por código (iguais no Windows e no Linux) |
 | `src/Idioma.cs` · `src/idiomas.tsv` | Sistema de idiomas e as traduções (uma coluna por idioma) |
 | `src/Opcoes.cs` · `src/Sobre.cs` | Janelas de Opções e Sobre |
+| `installer/` | Instalador e desinstalador do Windows, com as próprias traduções |
+| `tools/empacotar-pc.ps1` | Gera os pacotes da versão |
 | `android/` | Versão Android (Java), com o próprio README, CHANGELOG e `build.sh` |
 
-Cada versão está marcada com uma *tag* (`v1.0.0`, `v2.1.0`, `v3.1.0`, `v3.2.0`, `v3.3.0`, `v3.3.1`), então dá para ver o código de qualquer uma delas.
+Cada versão está marcada com uma *tag* (`v1.0.0`, `v2.1.0`, `v3.1.0`, `v3.2.0`, `v3.3.0`, `v3.3.1`, `v3.4.0`, `v3.5.0`, `v3.5.1`, `v3.6.0`), então dá para ver o código de qualquer uma delas.
 
 ## 🤝 Código aberto: contribua!
 

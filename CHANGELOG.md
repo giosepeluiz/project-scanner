@@ -7,6 +7,24 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ---
 
+## [3.6.0] – 2026-12-22 · Quatro temas, instalador e recorte novo 🎨
+
+### Adicionado
+- **Instalador para Windows** (`Digitalizar-3.6.0-windows-setup.exe`), com o visual do próprio programa e em 15 idiomas. Instala só para o usuário, sem pedir administrador, cria os atalhos que você escolher, confere o conteúdo com SHA-256 e, se algo falhar, volta ao que era. Instalar por cima atualiza e mantém as configurações. O desinstalador remove só o que foi instalado e pergunta se é para apagar as configurações. Também roda em silêncio (`/S`).
+- **Temas Ubuntu, Windows 8 Metro e macOS**, além do Digitalizar, em claro e escuro. Mudam cores, formas, letras, botões e a barra de título.
+- **Duplicar página** no PDF, pelo menu do botão direito na miniatura.
+- **Recorte com a área que fica em magenta**: o que está marcado se mantém, o resto é cortado.
+- **Salvar como** ao lado de **Salvar PDF**.
+- 34 ícones próprios, desenhados por código, iguais no Windows e no Linux.
+
+### Alterado
+- **Visual modernizado**, e o painel lateral aproveita melhor a altura da janela.
+- **Otimizar mais inteligente**: corrige inclinações de até 15° (antes 7°), também com a folha de lado.
+- **O portátil do Windows guarda as configurações na própria pasta** (`data`), então elas viajam no pendrive. Na primeira vez, ele traz as que você já usava. Quem atualiza um portátil antigo por dentro do programa continua como estava.
+- **A atualização confere o SHA-256** do arquivo baixado antes de instalar. A versão instalada se atualiza pelo instalador, sem abrir janelas.
+
+---
+
 ## [3.5.1] – 2026-11-21 · Otimizar: faixas pretas finas e retrato/paisagem
 
 ### Corrigido

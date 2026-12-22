@@ -9,6 +9,7 @@ using System.IO.Compression;
 using System.Linq;
 using System.Net;
 using System.Reflection;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
@@ -131,7 +132,7 @@ namespace Digitalizar
 
     class InfoAtualizacao
     {
-        public string Tag, Versao, Nome, Notas, Pagina, ArquivoNome, ArquivoUrl;
+        public string Tag, Versao, Nome, Notas, Pagina, ArquivoNome, ArquivoUrl, SomasUrl;
         public long Tamanho;
         public bool Nova;
     }
@@ -215,16 +216,16 @@ namespace Digitalizar
             info.Nome = Json.Txt(melhor, "name");
             info.Notas = LimparNotas(Json.Txt(melhor, "body"));
             info.Pagina = Json.Txt(melhor, "html_url");
-            string sufixo = Config.Windows ? "-windows.zip" : "-linux.tar.gz";
+            string sufixo = Instalado ? "-windows-setup.exe" : Config.Windows ? "-windows.zip" : "-linux.tar.gz";
             var assets = Json.Lista(melhor, "assets");
             if (assets != null)
                 foreach (var a in assets)
-                    if (Json.Txt(a, "name").EndsWith(sufixo, StringComparison.OrdinalIgnoreCase))
+                    if (Json.Txt(a, "name") == "checksums.sha256") info.SomasUrl = Json.Txt(a, "browser_download_url");
+                    else if (info.ArquivoUrl == null && Json.Txt(a, "name").EndsWith(sufixo, StringComparison.OrdinalIgnoreCase))
                     {
                         info.ArquivoNome = Json.Txt(a, "name");
                         info.ArquivoUrl = Json.Txt(a, "browser_download_url");
                         long t; long.TryParse(Json.Txt(a, "size"), out t); info.Tamanho = t;
-                        break;
                     }
             info.Nova = melhorV > VersaoAtual;
             return info;
@@ -252,7 +253,7 @@ namespace Digitalizar
         /// Baixa o arquivo da release para a pasta temporária
         public static string Baixar(InfoAtualizacao info, Action<long, long> progresso)
         {
-            string destino = Path.Combine(Path.GetTempPath(), info.ArquivoNome);
+            string destino = Path.Combine(Path.GetTempPath(), Path.GetFileName(info.ArquivoNome));
             var rq = Pedido(info.ArquivoUrl);
             rq.Accept = "application/octet-stream";
             rq.Timeout = 30000;
@@ -272,7 +273,41 @@ namespace Digitalizar
                     }
                 }
             }
+            if (!Confere(destino, info))
+            {
+                try { File.Delete(destino); } catch { }
+                throw new Exception(L.T("O arquivo baixado não passou na conferência de segurança (SHA-256)."));
+            }
             return destino;
+        }
+
+        /// Compara o SHA-256 do arquivo com o publicado em checksums.sha256
+        static bool Confere(string arquivo, InfoAtualizacao info)
+        {
+            if (string.IsNullOrEmpty(info.SomasUrl)) return false;
+            string txt, soma;
+            var rq = Pedido(info.SomasUrl);
+            rq.Accept = "application/octet-stream";
+            using (var resp = rq.GetResponse())
+            using (var r = new StreamReader(resp.GetResponseStream(), Encoding.UTF8)) txt = r.ReadToEnd();
+            using (var sha = SHA256.Create())
+            using (var f = File.OpenRead(arquivo)) soma = BitConverter.ToString(sha.ComputeHash(f)).Replace("-", "");
+            foreach (Match m in Regex.Matches(txt, @"(?m)^([0-9a-fA-F]{64})\s+\*?(.+?)\s*$"))
+                if (m.Groups[2].Value == info.ArquivoNome) return m.Groups[1].Value.Equals(soma, StringComparison.OrdinalIgnoreCase);
+            return false;
+        }
+
+        /// O programa foi posto aqui pelo instalador?
+        public static bool Instalado
+        {
+            get { return Config.Windows && File.Exists(Path.Combine(Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location), "Desinstalar.exe")); }
+        }
+
+        /// Versão instalada: o instalador novo troca os arquivos sem janela e reabre o programa
+        public static void RodarInstalador(string arquivo)
+        {
+            string pasta = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
+            Process.Start(new ProcessStartInfo(arquivo, "/S /abrir \"/D=" + pasta + "\"") { UseShellExecute = false });
         }
 
         /// Troca o executável pelo novo (o antigo fica como .antiga até o próximo início). Lança exceção se não conseguir.
@@ -475,6 +510,7 @@ namespace Digitalizar
                         catch { }
                     });
                     BeginInvoke((Action)(() => lblStatus.Text = L.T("Instalando…")));
+                    if (Atualizador.Instalado) { BeginInvoke((Action)(() => Programa.Fechar(() => Atualizador.RodarInstalador(arq)))); return; }
                     Atualizador.Instalar(arq);
                     BeginInvoke((Action)(() => { lblStatus.Text = L.T("Atualizado! Reiniciando…"); Programa.Reiniciar(); }));
                 }

@@ -15,8 +15,8 @@ using System.Windows.Forms;
 [assembly: AssemblyDescription("Digitalização com edição rápida")]
 [assembly: AssemblyCompany("Giosepe Luiz dos Santos")]
 [assembly: AssemblyCopyright("© 2026 Giosepe Luiz dos Santos")]
-[assembly: AssemblyVersion("3.5.1.0")]
-[assembly: AssemblyFileVersion("3.5.1.0")]
+[assembly: AssemblyVersion("3.6.0.0")]
+[assembly: AssemblyFileVersion("3.6.0.0")]
 
 namespace Digitalizar
 {
@@ -25,16 +25,19 @@ namespace Digitalizar
         static int S(int v) { return Tema.S(v); }
 
         Seletor selScanner, selFonte, selTamanho, selTipo, selModo, selDpi, selPasta;
-        Botao btnScan, btnCopiar, btnAbrir, btnPasta, btnEditar, btnPartilhar, btnNovo, btnSalvarPdf;
+        Botao btnScan;
+        BotaoAcao btnCopiar, btnAbrir, btnPasta, btnEditar, btnPartilhar, btnNovo, btnSalvarPdf, btnSalvarComo, btnDuplicar;
+        Panel acoes, divisa;
+        Label tituloMetro;
         FaixaPaginas faixa;
         Action ajustarBotoes;
         BotaoIcone btnMenu, btnOpcoes, btnScanCompacto;
         BarraProgresso barra;
-        Label lblStatus;
+        LinhaEstado lblStatus;
         PreviaImagem preview;
         Interruptor swOtimizar;
         Bitmap previaTmp;
-        Label lblVazio;
+        TelaVazia lblVazio;
         Panel esquerda, conteudo, compacto;
 
         List<ScannerInfo> scanners = new List<ScannerInfo>();
@@ -72,9 +75,9 @@ namespace Digitalizar
             FormClosing += (s, e) => { if (!ResolverPendente()) { e.Cancel = true; return; } GuardarJanela(); };
         }
 
-        Seletor NovoSeletor(Control pai, string titulo, string[] itens, string padrao, ref int y)
+        Seletor NovoSeletor(Control pai, string titulo, string icone, string[] itens, string padrao, ref int y)
         {
-            var s = new Seletor { Titulo = titulo, Left = S(16), Top = y, Width = S(378) };
+            var s = new Seletor { Titulo = titulo, Icone = icone, Left = S(16), Top = y, Width = S(378) };
             if (itens != null) { s.Itens = itens; s.Selecionar(padrao); }
             pai.Controls.Add(s);
             y += s.Height + S(8);
@@ -84,45 +87,58 @@ namespace Digitalizar
         void Montar()
         {
             // ---- barra de título: menu à esquerda, opções à direita
-            btnMenu = new BotaoIcone("", L.T("Recolher / expandir painel")) { Left = S(6) };
-            btnMenu.Top = (Barra.Height - btnMenu.Height) / 2;
+            btnMenu = new BotaoIcone("menu", L.T("Recolher / expandir painel"));
             btnMenu.Click += (s, e) => AlternarPainel();
-            Barra.Controls.Add(btnMenu);
-            Barra.InicioTitulo = btnMenu.Right + S(8);
+            Barra.AdicionarInicio(btnMenu);
 
-            btnOpcoes = new BotaoIcone("", L.T("Opções"));
+            btnOpcoes = new BotaoIcone("opcoes", L.T("Opções"));
             btnOpcoes.Click += (s, e) => { using (var o = new Opcoes()) o.ShowDialog(this); };
-            Barra.AdicionarDireita(btnOpcoes, 0);
+            Barra.AdicionarDireita(btnOpcoes);
 
             // ---- painéis
             esquerda = new Panel { Dock = DockStyle.Left, Width = LARG_EXP, BackColor = Tema.BG };
+            Barra.Lateral = esquerda;
             conteudo = new Panel { Left = 0, Top = 0, Width = LARG_EXP, Height = 10, BackColor = Tema.BG, AutoScroll = true, Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Bottom };
             compacto = new Panel { Left = 0, Top = 0, Width = LARG_COMP, BackColor = Tema.BG, Visible = false, Dock = DockStyle.Fill };
             esquerda.Controls.Add(conteudo);
             esquerda.Controls.Add(compacto);
-            esquerda.Resize += (s, e) => conteudo.Height = esquerda.Height;
+            esquerda.Resize += (s, e) =>
+            {
+                Barra.Invalidate();
+                conteudo.Height = esquerda.Height;
+                if (altDistribuida != esquerda.Height) Distribuir();
+            };
+            divisa = new Panel { Dock = DockStyle.Left, Width = 1, BackColor = Tema.BORDA };
 
-            var direita = new Panel { Dock = DockStyle.Fill, BackColor = Tema.PREV, Padding = new Padding(S(20)) };
+            var direita = new Panel { Dock = DockStyle.Fill, BackColor = Tema.PREV };
+            var area = new Panel { Dock = DockStyle.Fill, BackColor = Tema.PREV, Padding = new Padding(S(20), S(20), S(20), S(8)) };
+            direita.Controls.Add(area);
             Controls.Add(direita);
+            Controls.Add(divisa);
             Controls.Add(esquerda);
 
-            int y = S(8);
-            selScanner = NovoSeletor(conteudo, L.T("Scanner"), null, null, ref y);
+            tituloMetro = new Label { Text = "Digitalizar", Font = Tema.Fonte(26f, FontStyle.Regular, "Segoe UI Light"), AutoSize = true, UseMnemonic = false, Visible = false };
+            conteudo.Controls.Add(tituloMetro);
+            int y = S(8);                       // as posições finais são dadas por Distribuir()
+            selScanner = NovoSeletor(conteudo, L.T("Scanner"), "scanner", null, null, ref y);
             selScanner.LinkTexto = L.T("Detectar");
             selScanner.LinkClicado += (s, e) => Detectar();
             selScanner.Alterado += (s, e) => { if (selScanner.Indice >= 0 && selScanner.Indice < scanners.Count) Prefs.Definir("scanner", scanners[selScanner.Indice].Nome); };
 
-            selFonte = NovoSeletor(conteudo, L.T("Fonte"), Config.Fontes.Select(L.T).ToArray(), null, ref y);
+            selFonte = NovoSeletor(conteudo, L.T("Fonte"), "vidro", Config.Fontes.Select(L.T).ToArray(), null, ref y);
             selFonte.Indice = 0;
-            selTamanho = NovoSeletor(conteudo, L.T("Tamanho do documento"), Config.Tamanhos.Select(t => t.ToString()).ToArray(),
+            selTamanho = NovoSeletor(conteudo, L.T("Tamanho do documento"), "pagina", Config.Tamanhos.Select(t => t.ToString()).ToArray(),
                                      null, ref y);
             selTamanho.Indice = Math.Min(Config.Tamanhos.Length - 1, Math.Max(0, Prefs.ObterInt("tamanho", Config.TamanhoPadrao)));
-            selTipo = NovoSeletor(conteudo, L.T("Tipo de arquivo"), Config.Tipos, Prefs.Obter("tipo", Config.TipoPadrao), ref y);
+            int linha = y;                      // tipo e resolução lado a lado
+            selTipo = NovoSeletor(conteudo, L.T("Tipo de arquivo"), "arquivo", Config.Tipos, Prefs.Obter("tipo", Config.TipoPadrao), ref y);
             if (selTipo.Indice < 0) selTipo.Selecionar(Config.TipoPadrao);
-            selModo = NovoSeletor(conteudo, L.T("Modo de cor"), Config.Modos.Select(L.T).ToArray(), null, ref y);
-            selModo.Indice = Math.Max(0, Array.IndexOf(Config.Modos, Prefs.Obter("modo", Config.ModoPadrao)));
-            selDpi = NovoSeletor(conteudo, L.T("Resolução (DPI)"), Config.Resolucoes, Prefs.Obter("dpi", Config.ResolucaoPadrao), ref y);
+            selDpi = NovoSeletor(conteudo, L.T("Resolução (DPI)"), "dpi", Config.Resolucoes, Prefs.Obter("dpi", Config.ResolucaoPadrao), ref linha);
             if (selDpi.Indice < 0) selDpi.Selecionar(Config.ResolucaoPadrao);
+            selTipo.Width = selDpi.Width = S(185);
+            selDpi.Left = S(16) + S(193);
+            selModo = NovoSeletor(conteudo, L.T("Modo de cor"), "cor", Config.Modos.Select(L.T).ToArray(), null, ref y);
+            selModo.Indice = Math.Max(0, Array.IndexOf(Config.Modos, Prefs.Obter("modo", Config.ModoPadrao)));
             selTamanho.Alterado += (s, e) => Prefs.Definir("tamanho", selTamanho.Indice);
             selTipo.Alterado += (s, e) => { Prefs.Definir("tipo", selTipo.Valor); AtualizarEstadoPdf(); };
             selModo.Alterado += (s, e) =>
@@ -134,15 +150,18 @@ namespace Digitalizar
             };
             selDpi.Alterado += (s, e) => Prefs.Definir("dpi", selDpi.Valor);
 
-            swOtimizar = new Interruptor(L.T("Otimizar")) { Left = S(16), Top = y, Ligado = Prefs.ObterBool("otimizar", true) };
+            swOtimizar = new Interruptor(L.T("Otimizar"))
+            {
+                Icone = "raio", Subtitulo = L.T("Endireita e tira as bordas"), Left = S(16), Top = y, Width = S(378), Height = S(60), Ligado = Prefs.ObterBool("otimizar", true)
+            };
             swOtimizar.Alterado += (s, e) => Prefs.Definir("otimizar", swOtimizar.Ligado ? "1" : "0");
             conteudo.Controls.Add(swOtimizar);
             y += swOtimizar.Height + S(8);
 
             selPasta = new Seletor
             {
-                Titulo = L.T("Salvar arquivo em"), Seta = false, CorDestaque = true, LinkTexto = L.T("Padrão"),
-                Left = S(16), Top = y, Width = S(378), Height = S(86)
+                Titulo = L.T("Salvar arquivo em"), Icone = "pasta", Seta = false, CorDestaque = true, LinkTexto = L.T("Padrão"),
+                Left = S(16), Top = y, Width = S(378), Height = S(78)
             };
             selPasta.Clicado += (s, e) => EscolherPasta();
             selPasta.LinkClicado += (s, e) => { pasta = Config.PastaPadrao; Prefs.Definir("pasta", pasta); AtualizarPasta(); };
@@ -150,7 +169,7 @@ namespace Digitalizar
             y += selPasta.Height + S(14);
             AtualizarPasta();
 
-            btnScan = new Botao(L.T("Digitalizar (ação)"), true) { Left = S(16), Top = y, Width = S(378), Height = S(40) };
+            btnScan = new Botao(L.T("Digitalizar (ação)"), true, "scanner") { Left = S(16), Top = y, Width = S(378), Height = S(46), Font = Tema.Fonte(11.5f, FontStyle.Bold, "Segoe UI Semibold") };
             btnScan.Click += (s, e) => IniciarScan();
             conteudo.Controls.Add(btnScan);
             y += btnScan.Height + S(10);
@@ -159,8 +178,10 @@ namespace Digitalizar
             conteudo.Controls.Add(barra);
             y += S(12);
 
-            lblStatus = new Label { Left = S(16), Top = y, Width = S(378), Height = S(60), ForeColor = Tema.TXT2, Font = Tema.Fonte(9f), BackColor = Tema.BG };
+            lblStatus = new LinhaEstado { Left = S(16), Top = y, Width = S(378), Height = S(72) };
             conteudo.Controls.Add(lblStatus);
+            CoresLateral();
+            Distribuir();
 
             // ---- painel compacto (barra lateral recolhida)
             btnScanCompacto = new BotaoIcone(null, L.T("Digitalizar (ação)")) { Left = S(10), Top = S(8), Size = new Size(S(44), S(44)), Imagem = Tema.IconeBmp(32) };
@@ -168,29 +189,47 @@ namespace Digitalizar
             compacto.Controls.Add(btnScanCompacto);
 
             // ---- lado direito
-            var acoes = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = S(52), BackColor = Tema.PREV, Padding = new Padding(0, S(8), 0, 0), WrapContents = false, AutoScroll = false };
-            btnEditar = new Botao(L.T("Edição rápida"), false, "");
-            btnCopiar = new Botao(L.T("Copiar imagem"), false, "");
-            btnPartilhar = new Botao(L.T("Compartilhar"), false, "");
-            btnAbrir = new Botao(L.T("Abrir"), false, "");
-            btnPasta = new Botao(L.T("Abrir pasta"), false, "");
-            btnNovo = new Botao(L.T("Novo PDF"), false, "\uE7C3") { Visible = false, Margin = new Padding(0, 0, S(10), 0) };
-            btnNovo.Click += (s, e) => NovoPdf();
-            btnSalvarPdf = new Botao(L.T("Salvar PDF"), true, "\uE74E") { Visible = false, Margin = new Padding(0, 0, S(10), 0) };
+            acoes = new Panel { Dock = DockStyle.Bottom, Height = S(78), BackColor = Tema.ACOES_BG };
+            btnSalvarPdf = new BotaoAcao(L.T("Salvar PDF"), L.T("Salvar PDF") + " (Ctrl+S)", "salvar", true) { Visible = false };
+            btnSalvarComo = new BotaoAcao(L.T("Salvar como"), L.T("Salvar como…") + " (Ctrl+Shift+S)", "salvarcomo") { Visible = false };
+            btnNovo = new BotaoAcao(L.T("Novo PDF"), L.T("Novo PDF"), "novo") { Visible = false };
+            btnEditar = new BotaoAcao(L.T("Editar"), L.T("Edição rápida"), "editar");
+            btnDuplicar = new BotaoAcao(L.T("Duplicar"), L.T("Duplicar página") + " (Ctrl+D)", "duplicar") { Visible = false };
+            btnCopiar = new BotaoAcao(L.T("Copiar"), L.T("Copiar imagem"), "copiar");
+            btnPartilhar = new BotaoAcao(L.T("Compartilhar"), L.T("Compartilhar"), "compartilhar");
+            btnAbrir = new BotaoAcao(L.T("Abrir"), L.T("Abrir"), "abrir");
+            btnPasta = new BotaoAcao(L.T("Pasta"), L.T("Abrir pasta"), "pasta");
+            var todos = new[] { btnSalvarPdf, btnSalvarComo, btnNovo, btnEditar, btnDuplicar, btnCopiar, btnPartilhar, btnAbrir, btnPasta };
+            foreach (var b in todos) acoes.Controls.Add(b);
             btnSalvarPdf.Click += (s, e) => SalvarPdf();
-            acoes.Controls.Add(btnSalvarPdf);
-            acoes.Controls.Add(btnNovo);
-            foreach (var b in new[] { btnEditar, btnCopiar, btnPartilhar, btnAbrir, btnPasta })
-            {
-                b.Margin = new Padding(0, 0, S(10), 0);
-                acoes.Controls.Add(b);
-            }
+            btnSalvarComo.Click += (s, e) => SalvarPdfComo();
+            btnNovo.Click += (s, e) => NovoPdf();
+            btnDuplicar.Click += (s, e) => { if (doc != null) DuplicarPagina(doc.Indice); };
             ajustarBotoes = () =>
             {
-                var bs = new[] { btnSalvarPdf, btnNovo, btnEditar, btnCopiar, btnPartilhar, btnAbrir, btnPasta }.Where(b => b.Visible).ToArray();
-                int total = bs.Sum(b => b.LarguraCompleta + S(10));
-                bool so = total + S(24) > acoes.ClientSize.Width;
-                foreach (var b in bs) b.SoIcone(so);
+                bool somar = MostraPdf;
+                var bs = todos.Where(b => somar || (b != btnSalvarPdf && b != btnSalvarComo && b != btnNovo && b != btnDuplicar)).ToArray();
+                int n = bs.Length, vao = S(Tema.Metro ? 2 : 7), margem = S(Tema.Metro ? 8 : 20);
+                int livre = acoes.ClientSize.Width - 2 * margem - (n - 1) * vao;
+                foreach (bool aperto in new[] { false, true })
+                {
+                    foreach (var b in bs) b.Apertado = aperto;
+                    if (bs.Sum(b => b.LarguraCompleta) <= livre) break;
+                }
+                int soma = bs.Sum(b => b.LarguraCompleta);
+                bool so = soma > livre;
+                // a barra é preenchida de ponta a ponta, com larguras iguais; se algum nome não couber, a sobra é repartida
+                int igual = Math.Min(livre / n, S(150));
+                bool iguais = so || bs.All(b => b.LarguraCompleta <= igual);
+                int sobra = iguais ? 0 : Math.Max(0, livre - soma) / n;
+                int total = (iguais ? igual * n : soma + sobra * n) + (n - 1) * vao;
+                int x = (acoes.ClientSize.Width - total) / 2, topo = (acoes.Height - bs[0].Height) / 2;
+                foreach (var b in bs)
+                {
+                    int w = iguais ? igual : b.LarguraCompleta + sobra;
+                    b.Ajustar(x, topo, w, so);
+                    x += w + vao;
+                }
             };
             acoes.Resize += (s, e) => ajustarBotoes();
             btnEditar.Click += (s, e) => Editar();
@@ -201,21 +240,102 @@ namespace Digitalizar
 
             preview = new PreviaImagem { Dock = DockStyle.Fill, SizeMode = PictureBoxSizeMode.Zoom, BackColor = Tema.PREV, Visible = false };
             preview.DoubleClick += (s, e) => Editar();
-            lblVazio = new Label
-            {
-                Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter, ForeColor = Tema.TXT2, BackColor = Tema.PREV,
-                Text = L.T("A pré-visualização aparece aqui\ndepois de digitalizar."), Font = Tema.Fonte(11f)
-            };
-            direita.Controls.Add(lblVazio);
-            direita.Controls.Add(preview);
+            lblVazio = new TelaVazia { Dock = DockStyle.Fill, Text = L.T("A pré-visualização aparece aqui\ndepois de digitalizar.") };
+            area.Controls.Add(lblVazio);
+            area.Controls.Add(preview);
             faixa = new FaixaPaginas { Dock = DockStyle.Bottom, Visible = false };
             faixa.PaginaEscolhida += i => EscolherPagina(i);
             faixa.PaginaExcluir += i => ExcluirPagina(i);
+            faixa.PaginaDuplicar += i => DuplicarPagina(i);
+            faixa.PaginaMenu += (i, pt) => MenuPagina(i, pt);
             faixa.Adicionar += (s, e) => { if (btnScan.Enabled) IniciarScan(); };
-            direita.Controls.Add(faixa);
+            area.Controls.Add(faixa);
             direita.Controls.Add(acoes);
 
             AcoesAtivas(false);
+        }
+
+        public override void TemaMudou()
+        {
+            base.TemaMudou();
+            if (acoes == null) return;
+            acoes.BackColor = Tema.ACOES_BG;
+            CoresLateral();
+            Distribuir();
+            ajustarBotoes();
+        }
+
+        // ------------------------------------------------ painel lateral
+        void CoresLateral()
+        {
+            esquerda.BackColor = conteudo.BackColor = compacto.BackColor = Tema.LATERAL;
+            divisa.BackColor = Tema.BORDA;
+            divisa.Visible = Tema.Grupos;
+        }
+
+        /// Reparte a altura do painel: as opções e os espaços crescem juntos com a janela, e o botão Digitalizar fica embaixo
+        int altDistribuida;
+        void Distribuir()
+        {
+            if (lblStatus == null) return;
+            altDistribuida = esquerda.Height;
+            bool gr = Tema.Grupos;
+            // cada bloco: controle, altura mínima, altura máxima; "null" é um espaço entre divisões
+            var blocos = new List<Control>();
+            var min = new List<int>();
+            var max = new List<int>();
+            Action<Control, int, int> add = (c, a, b) => { blocos.Add(c); min.Add(S(a)); max.Add(S(b)); };
+            if (gr)
+            {
+                add(selScanner, 52, 86); add(selFonte, 42, 74);
+                add(null, 9, 54);
+                add(selTamanho, 42, 74); add(selTipo, 42, 74); add(selDpi, 42, 74); add(selModo, 42, 74);
+                add(null, 5, 44);
+                add(swOtimizar, 46, 78);
+                add(null, 5, 44);
+                add(selPasta, 52, 86);
+            }
+            else
+            {
+                foreach (var c in new Control[] { selScanner, selFonte, selTamanho, selTipo, selModo }) { add(c, 54, 90); add(null, 7, 26); }
+                add(swOtimizar, 44, 76); add(null, 7, 26);
+                add(selPasta, 72, 104);
+            }
+            selScanner.Grupo = 1; selFonte.Grupo = 3; selTamanho.Grupo = 1; selTipo.Grupo = selDpi.Grupo = 2; selModo.Grupo = 3; selPasta.Grupo = 0;
+
+            int altBotao = S(46), altStatus = S(56), altTitulo = S(62);
+            int rodape = S(12) + altBotao + S(9) + barra.Height + S(9) + altStatus, H = esquerda.Height, y = S(gr && Config.Windows ? 6 : 12);
+            int folga = H - y - rodape - min.Sum();
+            tituloMetro.Visible = Tema.Metro && folga >= altTitulo + S(40);      // título grande e fino, a marca do Windows 8
+            if (tituloMetro.Visible) folga -= altTitulo;
+            double t = Math.Max(0, Math.Min(1, folga / (double)(max.Sum() - min.Sum())));
+
+            conteudo.SuspendLayout();
+            if (conteudo.AutoScroll != folga < 0)           // só rola quando nem as alturas mínimas cabem
+            {
+                conteudo.AutoScrollPosition = Point.Empty;
+                conteudo.AutoScroll = folga < 0;
+                Tema.BarrasRolagem(conteudo);
+            }
+            int rol = conteudo.AutoScrollPosition.Y, esq = S(16), larg = S(378), meio = S(185);
+            if (tituloMetro.Visible) { tituloMetro.Location = new Point(S(10), y - S(6) + rol); y += altTitulo; }
+            for (int i = 0; i < blocos.Count; i++)
+            {
+                int h = (int)(min[i] + (max[i] - min[i]) * t);
+                if (blocos[i] == selTipo && !gr)            // tipo e resolução lado a lado
+                {
+                    selTipo.SetBounds(esq, y + rol, meio, h);
+                    selDpi.SetBounds(esq + larg - meio, y + rol, meio, h);
+                }
+                else if (blocos[i] != null) blocos[i].SetBounds(esq, y + rol, larg, h);
+                y += h;
+            }
+            y = Math.Max(y, H - rodape) + S(12);
+            btnScan.SetBounds(esq, y + rol, larg, altBotao); y += altBotao + S(9);
+            barra.SetBounds(esq, y + rol, larg, barra.Height); y += barra.Height + S(9);
+            lblStatus.SetBounds(esq, y + rol, larg, altStatus - S(4));
+            conteudo.ResumeLayout();
+            foreach (Control c in conteudo.Controls) c.Invalidate();
         }
 
         // ------------------------------------------------ barra lateral recolhível
@@ -287,6 +407,7 @@ namespace Digitalizar
         void AcoesAtivas(bool ativo)
         {
             btnEditar.Enabled = btnCopiar.Enabled = btnPartilhar.Enabled = btnAbrir.Enabled = btnPasta.Enabled = btnNovo.Enabled = ativo;
+            btnSalvarComo.Enabled = btnDuplicar.Enabled = ativo;
             btnSalvarPdf.Enabled = ativo && doc != null && doc.Pendente;
         }
 
@@ -461,6 +582,28 @@ namespace Digitalizar
             return true;
         }
 
+        /// Grava o PDF aberto com o nome e na pasta que o usuário escolher; daí em diante "Salvar PDF" usa esse arquivo
+        void SalvarPdfComo()
+        {
+            if (doc == null || !doc.EhPdf || !btnSalvarComo.Enabled) return;
+            string sugestao = doc.Caminho ?? Imagens.NovoCaminho(destinoPdf ?? pasta, "PDF");
+            using (var d = new SaveFileDialog())
+            {
+                d.Title = L.T("Salvar como");
+                d.Filter = "PDF (*.pdf)|*.pdf";
+                d.DefaultExt = "pdf";
+                d.AddExtension = true;
+                d.OverwritePrompt = true;
+                d.InitialDirectory = Path.GetDirectoryName(sugestao);
+                d.FileName = Path.GetFileName(sugestao);
+                if (d.ShowDialog(this) != DialogResult.OK) return;
+                string anterior = doc.Caminho, novo = d.FileName;
+                if (!novo.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase)) novo += ".pdf";
+                doc.Caminho = novo;
+                if (!SalvarPdf()) doc.Caminho = anterior;
+            }
+        }
+
         /// Se há um PDF sem salvar, pergunta o que fazer. Devolve false se o usuário cancelou
         bool ResolverPendente()
         {
@@ -495,12 +638,16 @@ namespace Digitalizar
         }
 
         /// Páginas só funcionam com PDF: o botão vira "Adicionar página" enquanto há um PDF aberto e o tipo PDF está escolhido
+        bool MostraPdf { get { return selTipo != null && selTipo.Valor == "PDF" && doc != null && doc.EhPdf; } }
+
         void AtualizarEstadoPdf()
         {
-            bool somar = selTipo.Valor == "PDF" && doc != null && doc.EhPdf;
+            bool somar = MostraPdf;
             btnScan.Text = somar ? L.T("Adicionar página") : L.T("Digitalizar (ação)");
+            btnScan.Icone = somar ? "mais" : "scanner";
+            btnScan.Invalidate();
             if (faixa != null) faixa.Visible = somar;
-            btnNovo.Visible = somar;
+            btnNovo.Visible = btnSalvarComo.Visible = btnDuplicar.Visible = somar;
             btnSalvarPdf.Visible = somar;
             btnSalvarPdf.Enabled = somar && doc.Pendente;
             // com duas páginas ou mais o tipo fica travado em PDF; com uma só, destrava
@@ -543,6 +690,43 @@ namespace Digitalizar
             doc.Excluir(i);
             Mostrar();
             lblStatus.Text = L.F("Página {0} de {1}", doc.Indice + 1, doc.Paginas.Count) + " · " + L.T("Ainda não salvo. Clique em Salvar PDF para gravar o arquivo.");
+        }
+
+        void DuplicarPagina(int i)
+        {
+            if (doc == null || !doc.EhPdf || !btnDuplicar.Enabled) return;
+            preview.Image = null;
+            string erro = null;
+            Cursor = Cursors.WaitCursor;
+            try { doc.Duplicar(i); }
+            catch (Exception e) { erro = e.Message; }       // sem memória para mais uma página, por exemplo
+            finally { Cursor = Cursors.Default; }
+            Mostrar();
+            if (erro != null) { Falhou(erro); return; }
+            lblStatus.Text = L.F("Página {0} duplicada.", i + 1) + " " + L.F("Página {0} de {1}", doc.Indice + 1, doc.Paginas.Count) + " · " + L.T("Ainda não salvo. Clique em Salvar PDF para gravar o arquivo.");
+        }
+
+        /// Menu do botão direito numa página da faixa
+        void MenuPagina(int i, Point pt)
+        {
+            if (doc == null || !btnDuplicar.Enabled) return;
+            if (i != doc.Indice) EscolherPagina(i);
+            var m = new ContextMenuStrip
+            {
+                Renderer = new RenderMenu(), ShowImageMargin = false, ShowCheckMargin = false,
+                BackColor = Tema.CARD, Font = Tema.Fonte(10.5f), Padding = new Padding(0, S(4), 0, S(4))
+            };
+            Action<string, string, string, bool, Action> item = (texto, icone, tecla, ativo, acao) =>
+            {
+                var it = new ToolStripMenuItem(texto) { Tag = icone, ShortcutKeyDisplayString = tecla, Enabled = ativo, AutoSize = false, Size = new Size(S(260), S(36)) };
+                it.Click += (s, e) => acao();
+                m.Items.Add(it);
+            };
+            item(L.T("Duplicar página"), "duplicar", "Ctrl+D", true, () => DuplicarPagina(i));
+            item(L.T("Edição rápida"), "editar", "", true, Editar);
+            m.Items.Add(new ToolStripSeparator());
+            item(L.T("Excluir página"), "excluir", "Del", doc.Paginas.Count > 1, () => ExcluirPagina(i));
+            m.Show(faixa, pt);
         }
 
         /// Fecha o PDF aberto (o arquivo continua salvo) para começar outro
@@ -633,6 +817,13 @@ namespace Digitalizar
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
         {
             if (keyData == Keys.F1) { using (var f = new Sobre()) f.ShowDialog(this); return true; }
+            if (MostraPdf && btnDuplicar.Enabled)       // atalhos do PDF (parados enquanto o scanner trabalha)
+            {
+                if (keyData == (Keys.Control | Keys.D)) { DuplicarPagina(doc.Indice); return true; }
+                if (keyData == (Keys.Control | Keys.S)) { if (doc.Pendente) SalvarPdf(); return true; }
+                if (keyData == (Keys.Control | Keys.Shift | Keys.S)) { SalvarPdfComo(); return true; }
+                if (keyData == Keys.Delete) { ExcluirPagina(doc.Indice); return true; }
+            }
             return base.ProcessCmdKey(ref msg, keyData);
         }
 
@@ -648,12 +839,17 @@ namespace Digitalizar
         /// Fecha e abre de novo o programa (usado ao trocar de idioma)
         public static void Reiniciar()
         {
+            string exe = Assembly.GetExecutingAssembly().Location;
+            Fechar(() => { if (Config.Windows) Process.Start(exe); else Process.Start("mono", "\"" + exe + "\""); });
+        }
+
+        /// Guarda a janela, faz o que foi pedido e encerra
+        public static void Fechar(Action antes)
+        {
             try
             {
                 foreach (Form f in Application.OpenForms) { var jp = f as Janela; if (jp != null) jp.GuardarAgora(); }
-                string exe = Assembly.GetExecutingAssembly().Location;
-                if (Config.Windows) Process.Start(exe);
-                else Process.Start("mono", "\"" + exe + "\"");
+                antes();
             }
             catch { }
             Environment.Exit(0);

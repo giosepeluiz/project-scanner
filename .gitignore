@@ -18,5 +18,7 @@ android/keystore/
 *.jks
 *.apk
 
-# Saída de tools/empacotar.sh
+# Saída de tools/empacotar.sh e tools/empacotar-pc.ps1
 entrega/
+releases/*
+!releases/README.md

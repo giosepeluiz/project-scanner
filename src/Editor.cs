@@ -17,7 +17,7 @@ namespace Digitalizar
         RectangleF rec = RectangleF.Empty;
         public event EventHandler RecorteAlterado;
 
-        enum Acao { Nada, Novo, Mover, C0, C1, C2, C3 }
+        enum Acao { Nada, Novo, Mover, C0, C1, C2, C3, Topo, Direita, Base, Esquerda }
         Acao acao = Acao.Nada;
         PointF iniN;
         RectangleF recIni;
@@ -32,6 +32,19 @@ namespace Digitalizar
         {
             var antiga = img; img = b; Invalidate();
             if (antiga != null) antiga.Dispose();
+        }
+
+        /// Tamanho da imagem inteira em cm, para mostrar a medida da área marcada
+        public SizeF TamanhoCm;
+        static readonly Color MAGENTA = Color.FromArgb(0xff, 0x1f, 0xb4);
+
+        bool Inteiro { get { return rec.X < 0.001f && rec.Y < 0.001f && rec.Right > 0.999f && rec.Bottom > 0.999f; } }
+
+        PointF[] Alcas(RectangleF r)
+        {
+            float mx = r.X + r.Width / 2, my = r.Y + r.Height / 2;
+            return new[] { new PointF(r.X, r.Y), new PointF(r.Right, r.Y), new PointF(r.Right, r.Bottom), new PointF(r.X, r.Bottom),
+                           new PointF(mx, r.Y), new PointF(r.Right, my), new PointF(mx, r.Bottom), new PointF(r.X, my) };
         }
 
         public RectangleF Recorte { get { return rec; } set { rec = value; Invalidate(); } }
@@ -73,25 +86,34 @@ namespace Digitalizar
                     fora.Exclude(r);
                     using (var b = new SolidBrush(Color.FromArgb(150, 0, 0, 0))) g.FillRegion(b, fora);
                 }
+                // a área em magenta transparente é a que fica; o resto (escurecido) é cortado
                 g.SmoothingMode = SmoothingMode.AntiAlias;
-                using (var pen = new Pen(Color.FromArgb(90, 255, 255, 255), 1f))
+                using (var b = new SolidBrush(Color.FromArgb(62, MAGENTA))) g.FillRectangle(b, r);
+                using (var pen = new Pen(Color.FromArgb(120, MAGENTA), 1f) { DashStyle = DashStyle.Dash })
                     for (int i = 1; i < 3; i++)
                     {
                         g.DrawLine(pen, r.X + r.Width * i / 3, r.Y, r.X + r.Width * i / 3, r.Bottom);
                         g.DrawLine(pen, r.X, r.Y + r.Height * i / 3, r.Right, r.Y + r.Height * i / 3);
                     }
-                using (var pen = new Pen(Color.White, 1.5f)) g.DrawRectangle(pen, r.X, r.Y, r.Width, r.Height);
-                float L = Tema.S(18), T = Tema.S(4);
-                using (var pen = new Pen(Color.White, T) { StartCap = LineCap.Square, EndCap = LineCap.Square })
+                using (var pen = new Pen(MAGENTA, Tema.S(2))) g.DrawRectangle(pen, r.X, r.Y, r.Width, r.Height);
+                float ra = Tema.S(6);
+                foreach (var a in Alcas(r))
                 {
-                    float o = T / 2;
-                    g.DrawLines(pen, new[] { new PointF(r.X - o, r.Y + L), new PointF(r.X - o, r.Y - o), new PointF(r.X + L, r.Y - o) });
-                    g.DrawLines(pen, new[] { new PointF(r.Right - L, r.Y - o), new PointF(r.Right + o, r.Y - o), new PointF(r.Right + o, r.Y + L) });
-                    g.DrawLines(pen, new[] { new PointF(r.Right + o, r.Bottom - L), new PointF(r.Right + o, r.Bottom + o), new PointF(r.Right - L, r.Bottom + o) });
-                    g.DrawLines(pen, new[] { new PointF(r.X + L, r.Bottom + o), new PointF(r.X - o, r.Bottom + o), new PointF(r.X - o, r.Bottom - L) });
+                    using (var b = new SolidBrush(Color.White)) g.FillEllipse(b, a.X - ra, a.Y - ra, 2 * ra, 2 * ra);
+                    using (var pen = new Pen(MAGENTA, Tema.S(2))) g.DrawEllipse(pen, a.X - ra, a.Y - ra, 2 * ra, 2 * ra);
                 }
-                string info = Math.Round(rec.Width * 100) + "% × " + Math.Round(rec.Height * 100) + "%";
-                TextRenderer.DrawText(g, info, Tema.Fonte(9f), new Point((int)r.X + Tema.S(6), (int)r.Bottom + Tema.S(8)), Tema.TXT2);
+
+                // etiqueta com o tamanho da área em cm
+                string info = (rec.Width * TamanhoCm.Width).ToString("0.0", CultureInfo.InvariantCulture) + " × " +
+                              (rec.Height * TamanhoCm.Height).ToString("0.0", CultureInfo.InvariantCulture) + " cm";
+                var f = Tema.Fonte(9f, FontStyle.Bold);
+                var sz = TextRenderer.MeasureText(info, f, Size.Empty, TextFormatFlags.NoPadding);
+                float lw = sz.Width + Tema.S(16), lh = sz.Height + Tema.S(6);
+                float lx = Math.Max(2, Math.Min(Width - lw - 2, r.X + (r.Width - lw) / 2)), ly = r.Y + Tema.S(14);
+                using (var p = Tema.Arredondado(new RectangleF(lx, ly, lw, lh), Tema.Metro ? 0 : lh / 2 - 0.01f))
+                using (var b = new SolidBrush(MAGENTA)) g.FillPath(b, p);
+                TextRenderer.DrawText(g, info, f, new Rectangle((int)lx, (int)ly, (int)lw, (int)lh), Color.White,
+                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
             }
             else
             {
@@ -118,11 +140,23 @@ namespace Digitalizar
         {
             var r = new RectangleF(d.X + rec.X * d.Width, d.Y + rec.Y * d.Height, rec.Width * d.Width, rec.Height * d.Height);
             float t = Tema.S(14);
-            Func<float, float, bool> perto = (x, y) => Math.Abs(p.X - x) <= t && Math.Abs(p.Y - y) <= t;
-            if (perto(r.X, r.Y)) return Acao.C0;
-            if (perto(r.Right, r.Y)) return Acao.C1;
-            if (perto(r.Right, r.Bottom)) return Acao.C2;
-            if (perto(r.X, r.Bottom)) return Acao.C3;
+            var a = Alcas(r);
+            var acoes = new[] { Acao.C0, Acao.C1, Acao.C2, Acao.C3, Acao.Topo, Acao.Direita, Acao.Base, Acao.Esquerda };
+            for (int i = 0; i < a.Length; i++)
+                if (Math.Abs(p.X - a[i].X) <= t && Math.Abs(p.Y - a[i].Y) <= t) return acoes[i];
+            // qualquer ponto da borda também puxa aquele lado
+            float tb = Tema.S(6);
+            if (p.X > r.X && p.X < r.Right)
+            {
+                if (Math.Abs(p.Y - r.Y) <= tb) return Acao.Topo;
+                if (Math.Abs(p.Y - r.Bottom) <= tb) return Acao.Base;
+            }
+            if (p.Y > r.Y && p.Y < r.Bottom)
+            {
+                if (Math.Abs(p.X - r.X) <= tb) return Acao.Esquerda;
+                if (Math.Abs(p.X - r.Right) <= tb) return Acao.Direita;
+            }
+            if (Inteiro) return Acao.Novo;      // nada marcado ainda: arrastar em qualquer lugar marca a área
             if (r.Contains(p)) return Acao.Mover;
             return Acao.Novo;
         }
@@ -150,6 +184,7 @@ namespace Digitalizar
             {
                 var t = Testar(e.Location, d);
                 Cursor = t == Acao.C0 || t == Acao.C2 ? Cursors.SizeNWSE : t == Acao.C1 || t == Acao.C3 ? Cursors.SizeNESW :
+                         t == Acao.Topo || t == Acao.Base ? Cursors.SizeNS : t == Acao.Direita || t == Acao.Esquerda ? Cursors.SizeWE :
                          t == Acao.Mover ? Cursors.SizeAll : Cursors.Cross;
                 return;
             }
@@ -165,6 +200,10 @@ namespace Digitalizar
                 case Acao.C1: rec = DePontos(new PointF(recIni.X, recIni.Bottom), p); break;
                 case Acao.C2: rec = DePontos(new PointF(recIni.X, recIni.Y), p); break;
                 case Acao.C3: rec = DePontos(new PointF(recIni.Right, recIni.Y), p); break;
+                case Acao.Topo: rec = DePontos(new PointF(recIni.X, recIni.Bottom), new PointF(recIni.Right, p.Y)); break;
+                case Acao.Base: rec = DePontos(new PointF(recIni.X, recIni.Y), new PointF(recIni.Right, p.Y)); break;
+                case Acao.Esquerda: rec = DePontos(new PointF(recIni.Right, recIni.Y), new PointF(p.X, recIni.Bottom)); break;
+                case Acao.Direita: rec = DePontos(new PointF(recIni.X, recIni.Y), new PointF(p.X, recIni.Bottom)); break;
             }
             Invalidate();
             if (RecorteAlterado != null) RecorteAlterado(this, EventArgs.Empty);
@@ -243,15 +282,11 @@ namespace Digitalizar
         }
 
         // ------------------------------------------------ montagem da interface
-        void Secao(string titulo)
+        void Secao(string titulo, string icone)
         {
             y += S(10);
-            lat.Controls.Add(new Label
-            {
-                Text = titulo, Font = Tema.Fonte(11f, FontStyle.Bold, "Segoe UI Semibold"), ForeColor = Tema.TXT,
-                Left = S(18), Top = y, AutoSize = true, BackColor = Tema.BG
-            });
-            y += S(30);
+            lat.Controls.Add(new TituloSecao(titulo, icone) { Left = S(18), Top = y, Width = S(346) });
+            y += S(32);
         }
 
         Deslizador Desl(string titulo, int min, int max, int padrao, Func<int, string> fmt)
@@ -264,9 +299,9 @@ namespace Digitalizar
             return d;
         }
 
-        Botao Btn(string texto, bool primario, int x, int largura)
+        Botao Btn(string texto, bool primario, int x, int largura, string icone = null)
         {
-            var b = new Botao(texto, primario) { Left = x, Top = y };
+            var b = new Botao(texto, primario, icone) { Left = x, Top = y };
             if (largura > 0) b.Width = largura;
             lat.Controls.Add(b);
             return b;
@@ -287,29 +322,15 @@ namespace Digitalizar
 
             y = S(6);
 
-            // Girar
-            Secao(L.T("Girar"));
-            dlGirar = Desl(L.T("Ângulo"), -180, 180, 0, v => Sinal(v) + "°");
-            var b1a = Btn("−1°", false, S(18), S(169));
-            b1a.Click += (s, e) => dlGirar.Valor = Normalizar(dlGirar.Valor - 1);
-            var b1h = Btn("+1°", false, S(195), S(169));
-            b1h.Click += (s, e) => dlGirar.Valor = Normalizar(dlGirar.Valor + 1);
-            y += b1a.Height + S(4);
-            var b90a = Btn("↺  90°", false, S(18), S(169));
-            b90a.Click += (s, e) => dlGirar.Valor = Normalizar(dlGirar.Valor - 90);
-            var b90h = Btn("↻  90°", false, S(195), S(169));
-            b90h.Click += (s, e) => dlGirar.Valor = Normalizar(dlGirar.Valor + 90);
-            y += b90a.Height + S(4);
-            Dica(L.T("Ajuste fino de 1° em 1° com −1° e +1°. Duplo clique repõe."));
-
             // Recortar
-            Secao(L.T("Recortar"));
-            btnRecortar = Btn("✂  " + L.T("Recortar"), false, S(18), S(169));
+            Secao(L.T("Recortar"), "recortar");
+            btnRecortar = Btn(L.T("Recortar"), false, S(18), S(169), "recortar");
             btnRecortar.Click += (s, e) => AlternarRecorte();
-            btnSemRecorte = Btn(L.T("Remover recorte"), false, S(195), S(169));
+            btnSemRecorte = Btn(L.T("Remover recorte"), false, S(195), S(169), "fechar");
             btnSemRecorte.Click += (s, e) => { tela.Recorte = tela.ModoRecorte ? new RectangleF(0, 0, 1, 1) : RectangleF.Empty; alterado = true; };
             y += btnRecortar.Height + S(4);
-            Dica(L.T("Arraste na imagem para marcar a área. Enter conclui."));
+            Dica(L.T("A área em magenta é o que fica; todo o resto é cortado. Arraste na imagem para marcar. Enter conclui."));
+            y += S(5);
 
             swRapido = new Interruptor(L.T("Recorte rápido")) { Left = S(18), Top = y };
             lat.Controls.Add(swRapido);
@@ -346,13 +367,28 @@ namespace Digitalizar
             lat.Controls.Add(painelRapido);
             swRapido.Alterado += (s2, e2) => MostrarRapido(swRapido.Ligado);
 
+            // Girar
+            Secao(L.T("Girar"), "girar");
+            dlGirar = Desl(L.T("Ângulo"), -180, 180, 0, v => Sinal(v) + "°");
+            var b1a = Btn("−1°", false, S(18), S(169));
+            b1a.Click += (s, e) => dlGirar.Valor = Normalizar(dlGirar.Valor - 1);
+            var b1h = Btn("+1°", false, S(195), S(169));
+            b1h.Click += (s, e) => dlGirar.Valor = Normalizar(dlGirar.Valor + 1);
+            y += b1a.Height + S(4);
+            var b90a = Btn("↺  90°", false, S(18), S(169));
+            b90a.Click += (s, e) => dlGirar.Valor = Normalizar(dlGirar.Valor - 90);
+            var b90h = Btn("↻  90°", false, S(195), S(169));
+            b90h.Click += (s, e) => dlGirar.Valor = Normalizar(dlGirar.Valor + 90);
+            y += b90a.Height + S(4);
+            Dica(L.T("Ajuste fino de 1° em 1° com −1° e +1°. Duplo clique repõe."));
+
             // Luz
-            Secao(L.T("Luz"));
+            Secao(L.T("Luz"), "luz");
             dlBrilho = Desl(L.T("Brilho"), -100, 100, 0, Sinal);
             dlContraste = Desl(L.T("Contraste"), -100, 100, 0, Sinal);
 
             // Níveis
-            Secao(L.T("Níveis"));
+            Secao(L.T("Níveis"), "niveis");
             dlInPreto = Desl(L.T("Entrada – preto"), 0, 254, 0, null);
             dlInBranco = Desl(L.T("Entrada – branco"), 1, 255, 255, null);
             dlGama = Desl(L.T("Tons médios (gama)"), 10, 300, 100, v => (v / 100.0).ToString("0.00", INV));
@@ -360,18 +396,18 @@ namespace Digitalizar
             dlOutBranco = Desl(L.T("Saída – branco"), 0, 255, 255, null);
 
             // Curvas
-            Secao(L.T("Curvas"));
+            Secao(L.T("Curvas"), "curvas");
             curva = new CurvaEditor { Left = S(18), Top = y, Width = S(346), Height = S(346), Histograma = Imagens.Histograma(proxy) };
             curva.Alterado += (s, e) => Mudou();
             lat.Controls.Add(curva);
             y += curva.Height + S(8);
             Dica(L.T("Clique para adicionar ponto e arraste. Botão direito remove."));
-            var bCurva = Btn(L.T("Repor curva"), false, S(18), S(169));
+            var bCurva = Btn(L.T("Repor curva"), false, S(18), S(169), "desfazer");
             bCurva.Click += (s, e) => curva.Repor(true);
             y += bCurva.Height + S(4);
 
             // Limiar
-            Secao(L.T("Limiar"));
+            Secao(L.T("Limiar"), "limiar");
             chkLimiar = new Interruptor(L.T("Ativar limiar (só preto e branco)")) { Left = S(18), Top = y };
             chkLimiar.Alterado += (s, e) => { dlLimiar.Enabled = chkLimiar.Ligado; Mudou(); };
             lat.Controls.Add(chkLimiar);
@@ -383,7 +419,7 @@ namespace Digitalizar
             lat.Controls.Add(new Label { Left = 0, Top = y, Height = 1, Width = 1 });
 
             // Rodapé
-            var bRepor = new Botao(L.T("Repor tudo"), false) { Left = S(18), Top = S(14) };
+            var bRepor = new Botao(L.T("Repor tudo"), false, "desfazer") { Left = S(18), Top = S(14) };
             bRepor.Click += (s, e) => ReporTudo();
             rodape.Controls.Add(bRepor);
 
@@ -392,9 +428,10 @@ namespace Digitalizar
                 Dock = DockStyle.Right, FlowDirection = FlowDirection.RightToLeft, BackColor = Tema.BG,
                 Width = S(560), Padding = new Padding(0, S(14), S(12), 0), WrapContents = false
             };
-            var bSalvar = new Botao(L.T(soImagem ? "Aplicar" : "Salvar"), true) { Width = S(120), Margin = new Padding(S(8), 0, 0, 0) };
-            var bComo = new Botao(L.T("Salvar como…"), false) { Width = S(150), Margin = new Padding(S(8), 0, 0, 0) };
-            var bCancelar = new Botao(L.T("Cancelar"), false) { Width = S(120), Margin = new Padding(S(8), 0, 0, 0) };
+            var bSalvar = new Botao(L.T(soImagem ? "Aplicar" : "Salvar"), true, soImagem ? "certo" : "salvar") { Margin = new Padding(S(8), 0, 0, 0) };
+            var bComo = new Botao(L.T("Salvar como…"), false, "salvarcomo") { Margin = new Padding(S(8), 0, 0, 0) };
+            var bCancelar = new Botao(L.T("Cancelar"), false, "fechar") { Margin = new Padding(S(8), 0, 0, 0) };
+            foreach (var b in new[] { bSalvar, bComo, bCancelar }) b.Width = Math.Max(b.Width, S(120));
             bSalvar.Click += (s, e) => Salvar(arquivo);
             bComo.Click += (s, e) => SalvarComo();
             bCancelar.Click += (s, e) => Close();
@@ -427,7 +464,8 @@ namespace Digitalizar
             {
                 if (tela.Recorte.IsEmpty) tela.Recorte = new RectangleF(0, 0, 1, 1);
                 tela.ModoRecorte = true;
-                btnRecortar.Text = "✓  " + L.T("Concluir");
+                btnRecortar.Text = L.T("Concluir");
+                btnRecortar.Icone = "certo";
                 btnRecortar.Primario = true;
             }
             else
@@ -435,7 +473,8 @@ namespace Digitalizar
                 var r = tela.Recorte;
                 if (r.X < 0.001f && r.Y < 0.001f && r.Right > 0.999f && r.Bottom > 0.999f) tela.Recorte = RectangleF.Empty;
                 tela.ModoRecorte = false;
-                btnRecortar.Text = "✂  " + L.T("Recortar");
+                btnRecortar.Text = L.T("Recortar");
+                btnRecortar.Icone = "recortar";
                 btnRecortar.Primario = false;
             }
             btnRecortar.Invalidate();
@@ -508,6 +547,8 @@ namespace Digitalizar
                 proxyRot = Imagens.Rotacionar(proxy, a.Angulo);
                 anguloCache = a.Angulo;
             }
+            double cm = original.Width / (double)proxy.Width / dpi * 2.54;
+            tela.TamanhoCm = new SizeF((float)(proxyRot.Width * cm), (float)(proxyRot.Height * cm));
             var b = Imagens.Copia24(proxyRot);
             Imagens.AplicarTom(b, a.Lut(), a.Limiar, a.ValorLimiar);
             Imagens.ConverterModo(b, modo);
