@@ -65,6 +65,6 @@ bash android/teste/testar.sh          # detecção do documento da câmera (Visa
 7. Os links de download e selos do README já apontam para a versão nova no commit da versão; confira-os depois de publicar.
 - Nunca coloque keystore, senha ou binários no git. O `.gitignore` já cobre `*.jks`, `*.apk`, `*.zip`, `*.exe`, `android/keystore/`, `entrega/`.
 
-## Estado atual (22/12/2026)
-- Publicadas: PC **3.5.1** e Android **1.5.1**. PC **3.6.0** preparada em `releases/v3.6.0/`; falta o dono publicar. O `Otimizar.java` já acompanha o C# da 3.6 no código, mas ainda não saiu numa versão Android.
+## Estado atual (23/12/2026)
+- Publicadas: PC **3.6.0** e Android **1.5.1**. O `Otimizar.java` já acompanha o C# da 3.6 no código, mas ainda não saiu numa versão Android.
 - Em aberto / ideias: recorte em magenta e duplicar página no Android; lado "em cima" em letra de mão (limitação acima); Microsoft Store/MSIX; abrir `.jxl` no Windows exige a extensão "JPEG XL Image Extension" (Microsoft Store) ou um visualizador como o IrfanView.

@@ -150,7 +150,7 @@ O `build.sh` assina com `keystore/digitalizar.jks` (senha na variável `KS_PASS`
 - **Várias páginas só com PDF:** a faixa de páginas só aparece com o tipo PDF. Com duas páginas ou mais, o tipo fica travado em PDF; com uma só, destrava. Em JPEG e PNG, cada digitalização é uma imagem.
 
 ### 📱 Versão 1.2: "Agora no seu bolso"
-**Release: [android-v1.2.0](https://github.com/giosepeluiz/project-scanner/releases/tag/android-v1.2.0)** · acompanha as funções da 3.2 do PC
+**1.2.0** (sem release publicada) · acompanha as funções da 3.2 do PC
 
 A primeira versão pública: scanner de rede (eSCL / AirScan), câmera inteligente com detecção do documento, PDF de várias páginas, troca do modo de cor depois de digitalizar, edição rápida, 15 idiomas, temas e cores.
 
