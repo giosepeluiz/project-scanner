@@ -210,6 +210,34 @@ namespace Digitalizar
                 Marshal.FinalReleaseComObject(a);
             }
             finally { Marshal.FinalReleaseComObject(shell); }
+            Identificar(CaminhoAtalho(onde));
+        }
+
+        [StructLayout(LayoutKind.Sequential, Pack = 4)] struct ChavePropriedade { public Guid Formato; public uint Id; }
+        [StructLayout(LayoutKind.Sequential)] struct Valor { public ushort Tipo, R1, R2, R3; public IntPtr Texto, Resto; }
+        [ComImport, InterfaceType(ComInterfaceType.InterfaceIsIUnknown), Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99")]
+        interface IPropertyStore { void GetCount(out uint n); void GetAt(uint i, out ChavePropriedade c); void GetValue(ref ChavePropriedade c, out Valor v); void SetValue(ref ChavePropriedade c, ref Valor v); void Commit(); }
+        [DllImport("shell32.dll", CharSet = CharSet.Unicode, PreserveSig = false)]
+        static extern void SHGetPropertyStoreFromParsingName(string caminho, IntPtr bind, int modo, ref Guid iid, [MarshalAs(UnmanagedType.Interface)] out IPropertyStore loja);
+
+        /// Grava no atalho a identificação do programa (AppUserModelID): sem ela, o Windows não deixa oferecer "Fixar na barra de tarefas"
+        static void Identificar(string atalho)
+        {
+            IntPtr texto = IntPtr.Zero;
+            try
+            {
+                var iid = typeof(IPropertyStore).GUID;
+                IPropertyStore loja;
+                SHGetPropertyStoreFromParsingName(atalho, IntPtr.Zero, 2, ref iid, out loja);       // 2 = leitura e escrita
+                texto = Marshal.StringToCoTaskMemUni(BarraDeTarefas.Id);
+                var c = new ChavePropriedade { Formato = new Guid("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3"), Id = 5 };
+                var v = new Valor { Tipo = 31, Texto = texto };      // 31 = VT_LPWSTR
+                loja.SetValue(ref c, ref v);
+                loja.Commit();
+                Marshal.FinalReleaseComObject(loja);
+            }
+            catch (Exception e) { Log("identificação do atalho: " + e.Message); }        // o atalho funciona sem ela
+            finally { Marshal.FreeCoTaskMem(texto); }
         }
 
         public static void Desinstalar(string pasta, bool apagarDados, bool silencioso, Action<int, string> passo)

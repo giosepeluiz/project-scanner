@@ -25,7 +25,7 @@ namespace Digitalizar
         static int S(int v) { return Tema.S(v); }
 
         Seletor selScanner, selFonte, selTamanho, selTipo, selModo, selDpi, selPasta;
-        Botao btnScan;
+        Botao btnScan, btnFixar;
         BotaoAcao btnCopiar, btnAbrir, btnPasta, btnEditar, btnPartilhar, btnNovo, btnSalvarPdf, btnSalvarComo, btnDuplicar;
         Panel acoes, divisa;
         Label tituloMetro;
@@ -71,8 +71,10 @@ namespace Digitalizar
                 if (Prefs.Obter("painel", "expandido") == "recolhido") RecolherSemAnimacao();
                 Detectar();
                 Atualizador.VerificarAutomatico(this);
+                OferecerFixar();
             };
-            FormClosing += (s, e) => { if (!ResolverPendente()) { e.Cancel = true; return; } GuardarJanela(); };
+            Activated += (s, e) => OferecerFixar();
+            FormClosing += (s, e) => { if (!ResolverPendente()) { e.Cancel = true; return; } tentarFixar.Stop(); GuardarJanela(); };
         }
 
         Seletor NovoSeletor(Control pai, string titulo, string icone, string[] itens, string padrao, ref int y)
@@ -241,6 +243,11 @@ namespace Digitalizar
             preview = new PreviaImagem { Dock = DockStyle.Fill, SizeMode = PictureBoxSizeMode.Zoom, BackColor = Tema.PREV, Visible = false };
             preview.DoubleClick += (s, e) => Editar();
             lblVazio = new TelaVazia { Dock = DockStyle.Fill, Text = L.T("A pré-visualização aparece aqui\ndepois de digitalizar.") };
+            btnFixar = new Botao(L.T("Fixar na barra de tarefas"), false, "fixar") { Visible = false };
+            btnFixar.Click += (s, e) => Fixar();
+            tentarFixar.Tick += (s, e) => TentarFixar();
+            lblVazio.Controls.Add(btnFixar);
+            lblVazio.Resize += (s, e) => PosicionarFixar();
             area.Controls.Add(lblVazio);
             area.Controls.Add(preview);
             faixa = new FaixaPaginas { Dock = DockStyle.Bottom, Visible = false };
@@ -263,7 +270,41 @@ namespace Digitalizar
             CoresLateral();
             Distribuir();
             ajustarBotoes();
+            PosicionarFixar();
         }
+
+        // ------------------------------------------------ fixar na barra de tarefas (Windows)
+        readonly System.Windows.Forms.Timer tentarFixar = new System.Windows.Forms.Timer { Interval = 1000 };
+        int tentativasFixar;
+
+        /// Oferece na tela vazia, até o usuário responder uma vez. O Windows só permite com a janela na frente e leva
+        /// alguns segundos para reconhecer um atalho novo, por isso confere ao ativar e tenta por mais 10 segundos
+        void OferecerFixar()
+        {
+            if (!Config.Windows || !Atualizador.Instalado || Prefs.ObterBool("fixar_oferecido", false)) return;
+            tentativasFixar = 10;
+            tentarFixar.Start();
+        }
+
+        void TentarFixar()
+        {
+            if (btnFixar.Visible || doc != null || tentativasFixar-- <= 0) { tentarFixar.Stop(); return; }
+            BarraDeTarefas.SePuder(() => { if (!IsDisposed && doc == null) { PosicionarFixar(); btnFixar.Visible = true; } });
+        }
+
+        void Fixar()
+        {
+            btnFixar.Enabled = false;
+            BarraDeTarefas.Pedir(fixado =>
+            {
+                if (IsDisposed) return;
+                btnFixar.Enabled = true;
+                btnFixar.Visible = false;
+                Prefs.Definir("fixar_oferecido", 1);        // sim ou não, não pergunta de novo
+            });
+        }
+
+        void PosicionarFixar() { btnFixar.Location = new Point((lblVazio.Width - btnFixar.Width) / 2, lblVazio.Height / 2 + S(80)); }
 
         // ------------------------------------------------ painel lateral
         void CoresLateral()
@@ -873,6 +914,7 @@ namespace Digitalizar
                 Tema.Carregar();
                 L.Iniciar();
                 Atualizador.LimparAntigos();
+                BarraDeTarefas.Identificar();
                 Application.Run(new Janela());
             }
             catch (Exception e) { RelatarErro(e); }

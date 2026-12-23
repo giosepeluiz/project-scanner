@@ -20,6 +20,8 @@ Guia completo de todas as funções da versão **3.6**. Para começar rápido, v
 ### Windows 10 / 11
 **Instalador:** baixe o `Digitalizar-3.6.0-windows-setup.exe` em [Releases](https://github.com/giosepeluiz/project-scanner/releases/latest), abra e siga as telas. Ele instala só para o seu usuário, sem pedir administrador. Para atualizar, rode o instalador novo por cima; para remover, use *Configurações → Aplicativos*.
 
+Na primeira vez, o programa instalado pode mostrar o botão **Fixar na barra de tarefas** no meio da janela. Clique nele e confirme na pergunta do Windows. O botão some depois da resposta e só aparece quando o Windows permite: ele precisa do atalho no menu Iniciar. Se não aparecer, clique com o botão direito no ícone do programa na barra de tarefas e escolha a opção de fixar.
+
 **Portátil:**
 1. Baixe o `Digitalizar-3.6.0-windows.zip` na mesma página.
 2. Descompacte onde quiser (pode ser num pendrive).

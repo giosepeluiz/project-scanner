@@ -15,7 +15,8 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 - **Duplicar página** no PDF, pelo menu do botão direito na miniatura.
 - **Recorte com a área que fica em magenta**: o que está marcado se mantém, o resto é cortado.
 - **Salvar como** ao lado de **Salvar PDF**.
-- 34 ícones próprios, desenhados por código, iguais no Windows e no Linux.
+- **Fixar na barra de tarefas** (Windows, versão instalada): um botão na tela inicial faz o pedido, e o Windows pede a sua confirmação. Depois da resposta, ele não aparece mais.
+- 35 ícones próprios, desenhados por código, iguais no Windows e no Linux.
 
 ### Alterado
 - **Visual modernizado**, e o painel lateral aproveita melhor a altura da janela.

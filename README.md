@@ -219,6 +219,7 @@ A maior atualização até agora. O programa passou a parecer (e se comportar co
 - **Instalador para Windows**, com o visual do programa: sem administrador, em 15 idiomas, com desinstalador. A versão **portátil** continua e agora guarda as configurações na própria pasta.
 - **Recorte em magenta:** a área marcada é a que fica.
 - **Duplicar página** no PDF e **Salvar como** ao lado de **Salvar PDF**.
+- **Fixar na barra de tarefas** com um clique, na versão instalada do Windows.
 - **Visual modernizado**, com ícones próprios, e **Otimizar** que corrige inclinações de até 15°.
 - **Atualização mais segura:** o arquivo baixado só é instalado se o SHA-256 conferir.
 - 📱 O Android continua na **1.5.1**; essas novidades são do PC.
@@ -307,6 +308,7 @@ mcs -target:winexe -out:Digitalizar.exe -win32icon:Digitalizar.ico \
 |---|---|
 | `src/Janela.cs` | Janela principal e inicialização |
 | `src/Documento.cs` | Documento digitalizado: páginas, modo de cor e salvamento |
+| `src/BarraDeTarefas.cs` | Pedido para fixar o programa na barra de tarefas (Windows) |
 | `src/Atualizador.cs` | Verificação e instalação de novas versões pelo GitHub |
 | `src/Editor.cs` | Edição rápida (recorte, rotação, tons) |
 | `src/Otimizar.cs` | Otimização da página (bordas pretas, inclinação, orientação), sem IA |
